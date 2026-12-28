@@ -11,7 +11,7 @@ const J = F.jogo = {
   estado: 'carga', t: 0, escala: 1, sus: 1, lampejo: 0, clarao: 0, proxRaio: 6, faiscas: [], halos: [], previa: null, dado: null, ultimo: 0, olhar: { a: .62, b: .2, d: 6.2, alvoA: .62, alvoB: .2, alvoD: 6.2 }, cam: { x: 0, y: 1.2, s: 0, guina: 0, arfa: 0, rola: 0, fov: .8 }, E: null, tempoFoco: 0, dicas: {},
 
   async comeca() {
-    F.guarda.le(); const d = F.guarda.d, tela = this.tela = new F.Tela(); this.som = new F.Som(); this.som.ligado = !!d.som; tela.som(d.som); tela.graf(d.graf || 0); tela.carga(.5);
+    F.guarda.le(); const d = F.guarda.d, tela = this.tela = new F.Tela(); this.som = new F.Som(); this.som.ligado = !!d.som; this.som.sem = d.som === 2; this.som.aoTrocar = f => tela.trocou(f); tela.faixa = this.som.prevista(); tela.som(d.som); tela.graf(d.graf || 0); tela.carga(.5);
     const m = navigator.deviceMemory; F.leve = (m && m <= 3) || (navigator.hardwareConcurrency || 8) <= 3;
     const P = this.pintor = new F.Pintor(document.getElementById('tela')); if (!P.G) { tela.carga(1, 'Este navegador não abre jogos em 3D. Tente no Chrome ou no Safari atualizado.'); return; }
     this.letras = Promise.all(['300 40px Fino', '900 40px Fino'].map(f => document.fonts.load(f, 'FINO 12')).concat(['300 40px Nihon', '800 40px Nihon'].map(f => document.fonts.load(f, 'カ東')))).catch(() => { });
@@ -19,7 +19,7 @@ const J = F.jogo = {
     this.R = new F.Regras((Math.random() * 1e9) | 0); this.vida = new F.Vida(this); this.veste(); this.tamanho();
     P.gl.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); tela.carga(1, 'O celular fechou o desenho. Recarregue a página.'); document.getElementById('carga').hidden = false; document.getElementById('carga').style.opacity = 1; this.estado = 'morto'; });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.estado === 'corrida') this.pausa(true); if (this.som.c) this.som.c.suspend().catch(() => { }); } else { this.ultimo = 0; if (this.som.c) this.som.c.resume().catch(() => { }); } });
-    this.abre(); this.quadro(.016); tela.carga(1); await espera(); tela.semCarga(); if (!F.teste) requestAnimationFrame(t => this.gira(t)); this.som.grava();
+    this.abre(); this.quadro(.016); tela.carga(1); await espera(); tela.semCarga(); if (!F.teste) requestAnimationFrame(t => this.gira(t)); this.som.adianta();
   },
   textoPlaca() { const p = F.guarda.d.usa.placa; return p.slice(0, 2) + '-' + p.slice(2); },
   placa() { this.veste(); },
@@ -52,7 +52,10 @@ const J = F.jogo = {
   giraCarro(dx, dy) { const o = this.olhar; o.alvoA -= dx * .009; o.alvoB = C(o.alvoB + dy * .004, .02, .75); },
   confirma(toque) { if (this.estado === 'abertura') this.dirige(); else if (this.estado === 'fim' && this.fimT > .9) this.recomeca(); else if (this.pausado && !toque) this.pausa(false); },
   pausa(v) { document.getElementById('hud').classList.toggle('parado', !!v); if (this.estado !== 'corrida' && !this.pausado) return; const p = v === undefined ? !this.pausado : v; this.pausado = p; this.tela.mostra(...(p ? ['hud', 'pausa'] : ['hud'])); this.tela.solta(); this.ultimo = 0; },
-  alternaSom() { const d = F.guarda.d; d.som = d.som ? 0 : 1; F.guarda.grava(); this.som.liga(!!d.som); this.tela.som(d.som); },
+  // ligado, só efeitos (para ouvir a sua música por fora), desligado
+  alternaSom() { this.poeSom([1, 2, 0][F.guarda.d.som]); },
+  poeSom(v) { const d = F.guarda.d; d.som = v; F.guarda.grava(); this.som.liga(!!v); this.som.semMusica(v === 2); this.tela.som(v); },
+  escolheFaixa(f) { if (F.guarda.d.som !== 1) this.poeSom(1); if (this.som.faixa !== f || !this.som.radio.deck) this.som.sintoniza(f); this.tela.marcaFaixas(); },
   telaCheia() { if (!this.tela.toque || this.pediuCheia) return; this.pediuCheia = true; const e = document.documentElement; try { const p = e.requestFullscreen && e.requestFullscreen({ navigationUI: 'hide' }); p && p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (x) { } },
 
   // ---------------------------------------------------------------- qualidade: uma escada de degraus
@@ -101,13 +104,13 @@ const J = F.jogo = {
     }
   },
   toque(e) {
-    this.vida.fino(e); const R = this.R, p = this.tela3d(R.x, .9, R.s); this.tela.cota(e, p[0], p[1]); this.som.c && this.som.fino(e); this.pintor.cidade.onda(R.s, .22 + .62 * e.p); this.lampejo = Math.max(this.lampejo, .25 + .6 * e.p); if (e.cm <= 9 && !calmo.matches) { this.escala = .42; this.sus = 1; } this.sacode = Math.max(this.sacode || 0, .5 * e.p); if (e.cm <= 14) this.solta(R.x + e.lado * F.LARG / 2, .7, R.s, 7, e.lado, .5); vib(e.cm <= 10 ? 28 : e.cm <= 30 ? 14 : 0); this.dicas.finos = (this.dicas.finos || 0) + 1; if (F.guarda.d.usa.placa === '3112') this.fogos(1 + (e.p > .6) + (e.p > .85));
+    this.vida.fino(e); const R = this.R, p = this.tela3d(R.x, .9, R.s); this.tela.cota(e, p[0], p[1]); this.som.c && this.som.fino(e); this.pintor.cidade.onda(R.s, .22 + .62 * e.p); this.lampejo = Math.max(this.lampejo, .25 + .6 * e.p); if (e.cm <= 9 && !calmo.matches) { this.escala = .42; this.sus = 1; this.som.tropeca(); } this.sacode = Math.max(this.sacode || 0, .5 * e.p); if (e.cm <= 14) this.solta(R.x + e.lado * F.LARG / 2, .7, R.s, 7, e.lado, .5); vib(e.cm <= 10 ? 28 : e.cm <= 30 ? 14 : 0); this.dicas.finos = (this.dicas.finos || 0) + 1; if (F.guarda.d.usa.placa === '3112') this.fogos(1 + (e.p > .6) + (e.p > .85));
   },
   bateu(e) {
     this.vida.bateu(e); const R = this.R; this.estado = 'batida'; this.fimT = 0; this.escala = .12; this.sus = .22; this.som.bate(); { const c = this.pintor.cidade; c.nAtras = 3; c.pronta = -1; } vib([90, 50, 160]); this.pintor.cidade.apaga(R.s); this.lampejo = 1.6; this.sacode = 2.4; this.tela.semAviso(); this.tela.dica(''); this.tela.limpaCotas(); this.tela.mostra(); this.ladoCam = -e.lado; this.solta(R.x + e.lado * .6, .7, R.s + (e.v.dir < 0 || Math.abs(e.v.x - R.x) < 1.2 ? 2.1 : 0), 90, e.lado, 1.6); this.lugBat = R.lug;
   },
   acaba() {
-    const R = this.R, q = { pontos: Math.floor(R.pontos), finos: R.finos, vaos: R.vaos, melhor: R.melhor, maiorCorrente: R.maiorCorrente, turbos: R.turbos, dist: R.dist, carro: this.K.id, longe: this.lugBat.b.i + this.lugBat.volta * F.bairros.length, retrovisores: this.retro, vmax: Math.round(this.vmax * 3.6), onde: { Centro: 'Parou no Centro', Liberdade: 'Parou na Liberdade', 'Túnel': 'Parou no Túnel', Marginal: 'Parou na Marginal', 'Minhocão': 'Parou no Minhocão', 'Apagão': 'Parou no Apagão' }[this.lugBat.b.nome] }; const novas = F.fecha(q); this.estado = 'fim'; this.fimT = 0; this.tela.fim(q, novas, this.vida.marca && this.pintor.leFoto(), this.vida.marca); if (novas.length) setTimeout(() => this.som.cheio(), 350);
+    const R = this.R, q = { pontos: Math.floor(R.pontos), finos: R.finos, vaos: R.vaos, melhor: R.melhor, maiorCorrente: R.maiorCorrente, turbos: R.turbos, dist: R.dist, carro: this.K.id, longe: this.lugBat.b.i + this.lugBat.volta * F.bairros.length, retrovisores: this.retro, vmax: Math.round(this.vmax * 3.6), onde: { Centro: 'Parou no Centro', Liberdade: 'Parou na Liberdade', 'Túnel': 'Parou no Túnel', Marginal: 'Parou na Marginal', 'Minhocão': 'Parou no Minhocão', 'Apagão': 'Parou no Apagão' }[this.lugBat.b.nome] }; const novas = F.fecha(q); this.estado = 'fim'; this.fimT = 0; this.som.lenta(); this.tela.fim(q, novas, this.vida.marca && this.pintor.leFoto(), this.vida.marca); if (novas.length) setTimeout(() => this.som.cheio(), 350);
   },
   // ensina na própria rua, uma coisa de cada vez, e some quando a pessoa já fez
   ensina(dt, ent) {
@@ -158,7 +161,7 @@ const J = F.jogo = {
     E.troca = this.troca; E.monta = this.monta; { const q = via.k, n = [0, 1, 2].map(i => M(b.lnev[i], via.l.prox.lnev[i], q)), f = Math.max(n[0], n[1], n[2], .001); E.tom = gar ? [0, 0, 0, 0] : [n[0] / f, n[1] / f, n[2] / f, .0045]; } this.vida.poe(E); this.E = E; this.pintor.quadro(E);
   },
   misturaSom(ent) {
-    const R = this.R, S = this.som; if (!S.c) return; const b = R.lug.b, lado = (() => { let m = 99, l = 0; for (const v of R.veic) { const a = Math.abs(v.s - R.s); if (a < m && a < 14) { m = a; l = Math.sign(v.x - R.x); } } return l; })(), m = this.pausado ? 'pausa' : { abertura: 'abertura', indo: 'corrida', corrida: 'corrida', saindo: 'corrida', garagem: 'garagem', batida: 'fim', fim: 'fim' }[this.estado]; S.mistura(m, { tom: this.K.motor, luz: R.luz, turbo: R.turbo, vel: R.v, gas: ent.gas || R.turbo > .5, freio: R.freio, tensao: R.tensao, lado, raspa: R.raspando && this.estado === 'corrida', chuva: this.E ? this.E.chuva : 1, tunel: b.tunel && R.s > R.lug.ini && R.s < R.lug.fim - 100, lojas: this.vida.lojas, trem: this.vida.trem ? [this.vida.trem.s - R.s, -1] : null, garagem: this.estado === 'garagem' });
+    const R = this.R, S = this.som; if (!S.c) return; const b = R.lug.b, lado = (() => { let m = 99, l = 0; for (const v of R.veic) { const a = Math.abs(v.s - R.s); if (a < m && a < 14) { m = a; l = Math.sign(v.x - R.x); } } return l; })(), m = this.tela.rad ? 'radio' : this.pausado ? 'pausa' : { abertura: 'abertura', indo: 'corrida', corrida: 'corrida', saindo: 'corrida', garagem: 'garagem', batida: 'fim', fim: 'fim' }[this.estado]; S.mistura(m, { tom: this.K.motor, luz: R.luz, turbo: R.turbo, vel: R.v, gas: ent.gas || R.turbo > .5, freio: R.freio, tensao: R.tensao, lado, raspa: R.raspando && this.estado === 'corrida', chuva: this.E ? this.E.chuva : 1, tunel: b.tunel && R.s > R.lug.ini && R.s < R.lug.fim - 100, lojas: this.vida.lojas, trem: this.vida.trem ? [this.vida.trem.s - R.s, -1] : null, garagem: this.estado === 'garagem' });
   }
 };
 const espera = () => new Promise(r => setTimeout(r, 30)), vib = v => { try { v && navigator.vibrate && navigator.vibrate(v); } catch (e) { } };

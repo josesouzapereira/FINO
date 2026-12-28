@@ -93,8 +93,33 @@ button:focus{outline:none}button:focus-visible{outline:2px solid var(--tubo);out
 #dica{position:absolute;left:50%;top:calc(var(--mt) + var(--u)*25);font-weight:460;text-shadow:0 0 4px #000,0 0 10px #000,0 0 18px #000;transform:translateX(-50%);font-size:max(calc(var(--u)*6),16px);line-height:1.15;text-align:center;white-space:nowrap;opacity:0;transition:opacity .35s}
 #dica.on{opacity:1}
 
+/* --- rádio: o nome da faixa no ar, com três riscos que sobem e descem quando ela toca */
+.noar{position:absolute;left:calc(var(--ml) + var(--u)*5.4);top:calc(var(--mt) + var(--u)*28);padding-left:calc(var(--u)*7.4);text-align:left;line-height:1.12;text-shadow:0 0 4px #000,0 0 10px #000,0 0 18px #000}
+.noar b,.noar span{display:block;white-space:nowrap}.noar b{font-weight:320;font-size:max(calc(var(--u)*6.2),16px)}.noar span{font-size:max(calc(var(--u)*5),15px);font-weight:420;color:rgba(250,236,255,.80)}
+.noar::before{content:"";position:absolute;left:0;top:14%;height:72%;width:calc(var(--u)*4.4);background:linear-gradient(90deg,#fff 0 2px,transparent 2px calc(50% - 1px),#fff calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px) calc(100% - 2px),#fff calc(100% - 2px));opacity:.45;clip-path:polygon(0 62%,33% 62%,33% 30%,67% 30%,67% 50%,100% 50%,100% 100%,0 100%);filter:drop-shadow(0 0 3px var(--a))}
+.noar.toca::before{opacity:1;animation:toca 1.1s steps(6) infinite}
+@keyframes toca{0%,100%{clip-path:polygon(0 60%,33% 60%,33% 10%,67% 10%,67% 45%,100% 45%,100% 100%,0 100%)}25%{clip-path:polygon(0 15%,33% 15%,33% 50%,67% 50%,67% 20%,100% 20%,100% 100%,0 100%)}50%{clip-path:polygon(0 45%,33% 45%,33% 0,67% 0,67% 65%,100% 65%,100% 100%,0 100%)}75%{clip-path:polygon(0 0,33% 0,33% 40%,67% 40%,67% 10%,100% 10%,100% 100%,0 100%)}}
+#noar{opacity:0}
+button.noar{min-height:48px;padding-right:calc(var(--u)*8)}
+button.noar::after{content:"";position:absolute;right:calc(var(--u)*2.6);top:50%;width:calc(var(--u)*2.4);height:calc(var(--u)*2.4);margin-top:calc(var(--u)*-1.2);border:solid #fff;border-width:2px 2px 0 0;transform:rotate(45deg);opacity:.8;filter:drop-shadow(0 0 3px var(--a))}
+#abertura .noar{left:calc(var(--ml) + var(--u)*6);top:calc(var(--mt) + var(--u)*3)}
+#radio{pointer-events:auto;background:rgba(3,0,10,.86)}
+#radio .topo{position:absolute;left:calc(var(--ml) + var(--u)*3);right:calc(var(--mr) + var(--u)*3);top:calc(var(--mt) + var(--u)*2);display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+#radio .topo strong{font-weight:200;font-size:calc(var(--u)*10);line-height:1}#radio #brvolta{justify-self:start}#radio #brsom{justify-self:end}
+#faixas{position:absolute;inset:calc(var(--mt) + var(--u)*18) calc(var(--mr) + var(--u)*6) calc(var(--mb) + var(--u)*4) calc(var(--ml) + var(--u)*6);display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);column-gap:calc(var(--u)*10)}
+#faixas.tres{grid-template-columns:1fr 1fr 1fr;column-gap:calc(var(--u)*5)}
+#faixas>div{display:flex;align-items:center;border-bottom:1px solid rgba(255,255,255,.16)}
+#faixas button{flex:1;align-self:stretch;min-height:44px;text-align:left;line-height:1.1;position:relative;padding-left:calc(var(--u)*5)}
+#faixas button b,#faixas button span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#faixas button b{font-weight:300;font-size:max(min(calc(var(--u)*6.4),calc(var(--w)*3)),17px)}#faixas.tres button b{font-size:max(min(calc(var(--u)*5.6),calc(var(--w)*2.3)),16px)}#faixas button span{font-size:max(min(calc(var(--u)*4.8),calc(var(--w)*2.3)),14px);font-weight:420;color:rgba(250,236,255,.70)}
+#faixas button::before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:2px;border-radius:2px;background:rgba(255,255,255,.28)}
+#faixas .usa::before{background:#fff;box-shadow:0 0 7px 1px var(--a),0 0 18px 3px var(--a)}#faixas .usa b{color:#fff;text-shadow:0 0 .05em #fff,0 0 .3em var(--a),0 0 .8em var(--a)}
+#faixas .vem{animation:pronto .3s ease-in-out infinite alternate}
+#faixas a{flex:none;display:flex;align-items:center;min-height:44px;padding:0 calc(var(--u)*2);color:rgba(250,236,255,.70);font-size:max(calc(var(--u)*4.8),14px);text-underline-offset:3px;pointer-events:auto}
+#faixas a:focus-visible{outline:2px solid var(--tubo);border-radius:6px}
+
 /* --- abertura */
-#abertura::before{content:"";position:absolute;inset:0;background:radial-gradient(56% 74% at 0 100%,rgba(3,0,10,.86),rgba(3,0,10,.56) 46%,rgba(3,0,10,0) 100%),radial-gradient(46% 40% at 100% 0,rgba(3,0,10,.80),rgba(3,0,10,0) 100%),radial-gradient(30% 36% at 100% 100%,rgba(3,0,10,.70),rgba(3,0,10,0) 100%)}
+#abertura::before{content:"";position:absolute;inset:0;background:radial-gradient(44% 38% at 0 0,rgba(3,0,10,.80),rgba(3,0,10,0) 100%),radial-gradient(56% 74% at 0 100%,rgba(3,0,10,.86),rgba(3,0,10,.56) 46%,rgba(3,0,10,0) 100%),radial-gradient(46% 40% at 100% 0,rgba(3,0,10,.80),rgba(3,0,10,0) 100%),radial-gradient(30% 36% at 100% 100%,rgba(3,0,10,.70),rgba(3,0,10,0) 100%)}
 #abertura .rec{position:absolute;left:calc(var(--ml) + var(--u)*6);bottom:calc(var(--mb) + var(--u)*21);font-size:max(calc(var(--u)*5.6),15px);line-height:1.35;font-weight:460;text-shadow:0 0 5px #000,0 0 12px #000,0 0 20px #000}
 #abertura .rec b{font-weight:200;font-size:1.7em;line-height:1}
 #comeca{position:absolute;left:calc(var(--ml) + var(--u)*6);bottom:calc(var(--mb) + var(--u)*5);min-height:48px;font-size:calc(var(--u)*10);line-height:1;font-weight:240}
@@ -191,11 +216,13 @@ button:focus{outline:none}button:focus-visible{outline:2px solid var(--tubo);out
     <div id="alav"><b></b><span class="t aceso">turbo</span><span class="f dim">freio</span><div class="dedo"></div></div>
     <div id="cotas"></div>
     <div id="aviso"></div>
+    <div id="noar" class="noar" aria-hidden="true"></div>
     <div id="dica"></div>
     <button id="bpausa" aria-label="Pausar"><i></i><i></i></button>
   </div>
 
   <div id="abertura" class="cam" hidden>
+    <button id="bradio" class="noar"></button>
     <div class="rec" id="rec"></div>
     <div class="ops"><button id="bgraf" class="liso">Gráficos no automático</button><button id="bsom" class="liso">Som ligado</button></div>
     <button id="comeca" class="aceso">Toque pra dirigir</button>
@@ -217,7 +244,13 @@ button:focus{outline:none}button:focus-visible{outline:2px solid var(--tubo);out
     <div class="bts"><button class="liso" id="bfgar">Garagem</button><button class="mold" id="bnovo">De novo</button></div>
   </div>
 
+  <div id="radio" class="cam" hidden>
+    <div class="topo"><button class="liso" id="brvolta">Voltar</button><strong class="aceso">Rádio</strong><button class="liso" id="brsom">Som ligado</button></div>
+    <div id="faixas"></div>
+  </div>
+
   <div id="pausa" class="cam" hidden>
+    <button id="bpradio" class="noar"></button>
     <div class="bts"><button class="mold" id="bcont">Continuar</button><button class="liso" id="brec">Recomeçar</button><button class="liso" id="bpsom">Som ligado</button><button class="liso" id="bpgraf">Gráficos no automático</button><button class="liso" id="bsair">Sair da corrida</button></div>
   </div>
 
@@ -229,7 +262,7 @@ button:focus{outline:none}button:focus-visible{outline:2px solid var(--tubo);out
 window.FINO = window.FINO || {};
 { const p = document.getElementById('palco').style, w = innerWidth, h = innerHeight, t = [...document.querySelectorAll('#carga path')]; let n = 0;
   if (h > w && ('ontouchstart' in window || matchMedia('(pointer:coarse)').matches)) { p.width = h + 'px'; p.height = w + 'px'; p.transform = `translate(${w}px,0) rotate(90deg)`; p.setProperty('--u', w / 100 + 'px'); } else p.setProperty('--u', h / 100 + 'px');
-  FINO.acende = f => t.forEach((q, i) => q.classList.toggle('on', i < Math.round(f * t.length))); FINO.chegou = () => FINO.acende(++n / 23 * .5); }
+  FINO.acende = f => t.forEach((q, i) => q.classList.toggle('on', i < Math.round(f * t.length))); FINO.chegou = () => FINO.acende(++n / 25 * .5); }
 </script>
 <script src="js/gl.js" onload="FINO.chegou()"></script>
 <script src="js/pecas.js" onload="FINO.chegou()"></script>
@@ -248,6 +281,8 @@ window.FINO = window.FINO || {};
 <script src="js/pintor.js" onload="FINO.chegou()"></script>
 <script src="js/regras.js" onload="FINO.chegou()"></script>
 <script src="js/garagem.js" onload="FINO.chegou()"></script>
+<script src="js/faixas.js" onload="FINO.chegou()"></script>
+<script src="js/radio.js" onload="FINO.chegou()"></script>
 <script src="js/som.js" onload="FINO.chegou()"></script>
 <script src="js/malhas.js" onload="FINO.chegou()"></script>
 <script src="js/malhas2.js" onload="FINO.chegou()"></script>

@@ -9,12 +9,13 @@ F.Tela = class {
     this.palco = $('palco'); this.W = this.H = 0; this.deitado = true; this.rot = false; this.dedoE = null; this.dedoD = null; this.ent = { vira: 0, gas: 0, freio: 0, turbo: false }; this.tecla = {}; this.cache = {}; this.acoes = {};
     this.toque = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window; this.cotas = []; for (let i = 0; i < 4; i++) { const d = document.createElement('div'); d.className = 'cota'; d.innerHTML = '<span class="n"></span><span class="c">cm</span><span class="d"></span>'; $('cotas').append(d); this.cotas.push({ el: d, n: d.children[0], c: d.children[1], d: d.children[2], t: 0 }); } this.ic = 0;
     $('rota').innerHTML = F.bairros.map(() => '<i><b></b></i>').join(''); this.segs = [...$('rota').querySelectorAll('b')];
-    const op = { passive: false }; addEventListener('pointerdown', e => this.desce(e), op); addEventListener('pointermove', e => this.move(e), op); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => this.sobe(e), op); for (const k of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(k, e => { if (e.cancelable && !(e.target.closest && e.target.closest('button'))) e.preventDefault(); }, op);
+    const op = { passive: false }; addEventListener('pointerdown', e => this.desce(e), op); addEventListener('pointermove', e => this.move(e), op); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => this.sobe(e), op); for (const k of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(k, e => { if (e.cancelable && !(e.target.closest && e.target.closest('button,a'))) e.preventDefault(); }, op);
     // no iPhone o som só destrava quando o dedo sai da tela
     for (const k of ['touchend', 'pointerup', 'click']) document.addEventListener(k, () => { const J = F.jogo; if (J && J.som && J.estado !== 'carga') J.som.acorda(); }, { passive: true });
-    addEventListener('keydown', e => { if (e.repeat) return; this.tecla[e.code] = 1; const J = F.jogo; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.code === 'Escape' || e.code === 'KeyP') J.pausa(); else if ((e.code === 'Enter' || e.code === 'Space') && !(document.activeElement && document.activeElement.tagName === 'BUTTON')) J.confirma(); }); addEventListener('keyup', e => { this.tecla[e.code] = 0; });
+    addEventListener('keydown', e => { if (e.repeat) return; this.tecla[e.code] = 1; const J = F.jogo; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.code === 'Escape' || e.code === 'KeyP') J.pausa(); else if ((e.code === 'Enter' || e.code === 'Space') && !this.rad && !(document.activeElement && ['BUTTON', 'A'].includes(document.activeElement.tagName))) J.confirma(); }); addEventListener('keyup', e => { this.tecla[e.code] = 0; });
     const bt = (id, f) => $(id).addEventListener('click', e => { e.stopPropagation(); F.jogo.som.acorda(); F.jogo.som.toque(); $(id).blur(); f(); });
     bt('comeca', () => F.jogo.dirige()); bt('bgaragem', () => F.jogo.vaiGaragem()); bt('bsom', () => F.jogo.alternaSom()); bt('bpsom', () => F.jogo.alternaSom()); bt('bgraf', () => F.jogo.qualidade()); bt('bpgraf', () => F.jogo.qualidade()); bt('bvolta', () => F.jogo.abre()); bt('bvai', () => F.jogo.saiGaragem()); bt('bnovo', () => F.jogo.recomeca()); bt('bfgar', () => F.jogo.vaiGaragem()); bt('bpausa', () => F.jogo.pausa()); bt('bcont', () => F.jogo.pausa(false)); bt('brec', () => { F.jogo.pausa(false); F.jogo.recomeca(); }); bt('bsair', () => { F.jogo.pausa(false); F.jogo.abre(); });
+    bt('bradio', () => this.radio(true)); bt('bpradio', () => this.radio(true)); bt('brvolta', () => this.radio(false)); bt('brsom', () => F.jogo.alternaSom());
     addEventListener('resize', () => this.mede()); addEventListener('orientationchange', () => setTimeout(() => this.mede(), 200)); if (window.visualViewport) visualViewport.addEventListener('resize', () => this.mede()); this.mede();
   }
   mede() {
@@ -27,7 +28,7 @@ F.Tela = class {
 
   // ---------------------------------------------------------------- os dois polegares
   desce(e) {
-    const J = F.jogo; if (!J || !this.W || J.estado === 'carga') return; $('gira').classList.remove('on'); const bot = e.target.closest && e.target.closest('button'); if (bot) return; e.preventDefault(); J.som.acorda(); const [x, y] = this.ponto(e);
+    const J = F.jogo; if (!J || !this.W || J.estado === 'carga') return; $('gira').classList.remove('on'); const bot = e.target.closest && e.target.closest('button,a'); if (bot) return; e.preventDefault(); if (this.rad) return; J.som.acorda(); const [x, y] = this.ponto(e);
     if (J.estado === 'corrida' || J.estado === 'indo') { if (x < this.W * .5) { this.dedoE = { id: e.pointerId, x0: x, x, y }; this.poeGuia(x, y); $('guia').classList.add('pega'); } else { this.dedoD = { id: e.pointerId, y0: y, y, usou: false }; $('alav').classList.add('pega'); } return; }
     if (J.estado === 'garagem') { this.gira = { id: e.pointerId, x, y }; return; } J.confirma(true);
     if (J.estado === 'corrida' || J.estado === 'indo') this.desce(e); // o dedo que recomeça já dirige
@@ -47,9 +48,10 @@ F.Tela = class {
 
   // só mexe no texto quando o valor muda
   pinta(k, v, f) { if (this.cache[k] !== v) { this.cache[k] = v; f(v); } }
-  mostra(...ids) { for (const i of ['hud', 'abertura', 'garagem', 'fim', 'pausa']) $(i).hidden = !ids.includes(i); }
+  mostra(...ids) { this.rad = ids.includes('radio'); for (const i of ['hud', 'abertura', 'garagem', 'fim', 'pausa', 'radio']) $(i).hidden = !ids.includes(i); }
   cores(a, b) { this.pinta('cor', a + b, () => { document.documentElement.style.setProperty('--a', a); document.documentElement.style.setProperty('--b', b); }); }
   hud(R, ms) {
+    if (this.falta && R.tempo > 1.5) this.anuncia();
     this.tq = (this.tq || 0) + ms; if (this.tq > 70) { this.tq = 0; this.pinta('pts', num(R.pontos), v => $('pts').textContent = v); this.pinta('vel', Math.round(R.v * 3.6), v => $('veln').textContent = v); }
     { const LIM = [0, 13, 24, 36, 50, 66, 140], v = R.v; let m = this.mar || 1; while (m < 6 && v > LIM[m]) m++; while (m > 1 && v < LIM[m - 1] * .86) m--; this.mar = m; const a = LIM[m - 1] * .72, g = F.clamp((v - a) / (Math.min(LIM[m], 96) - a), 0, 1) * .92 + (R.turbo > .3 ? .08 : 0); this.pinta('marcha', m, q => $('marcha').textContent = q); this.pinta('giro', Math.round((.10 + .88 * g) * 28), q => $('giro').lastElementChild.style.setProperty('--g', q / 28)); }
     this.pinta('luz', Math.round(R.luz * 100), v => $('alav').firstElementChild.style.transform = `scaleY(${v / 100})`); this.pinta('pronto', R.pronto, v => $('alav').classList.toggle('pronto', v));
@@ -67,7 +69,21 @@ F.Tela = class {
   semAviso() { clearTimeout(this.ta); const a = $('aviso'); a.classList.remove('pisca', 'some'); a.innerHTML = ''; }
   dica(t) { const d = $('dica'); $('hud').classList.toggle('ensina', !!t); if (!t) { d.classList.remove('on'); return; } d.textContent = t; d.classList.add('on'); }
 
-  som(on) { $('bsom').textContent = $('bpsom').textContent = on ? 'Som ligado' : 'Som desligado'; $('bsom').classList.toggle('dim', !on); }
+  som(v) { for (const i of ['bsom', 'bpsom', 'brsom']) { $(i).textContent = ['Som desligado', 'Som ligado', 'Só efeitos'][v]; $(i).classList.toggle('dim', !v); } this.noAr(); }
+
+  // ---------------------------------------------------------------- rádio
+  // o nome da faixa e de quem fez aparece na abertura, na pausa e, por uns segundos, na rua
+  noAr(f = this.faixa) {
+    this.faixa = f; const liga = F.guarda.d.som === 1, S = F.jogo.som, toca = !!(liga && S && S.faixa === f), some = !!(S && !S.faixa && S.falhas > 1); for (const id of ['noar', 'bradio', 'bpradio']) { const e = $(id), b = document.createElement('b'), s = document.createElement('span'); b.textContent = liga && f && !some ? f.nome : 'Rádio'; s.textContent = !liga ? 'desligado' : some ? 'sem sinal' : f ? f.quem : ''; e.replaceChildren(b, s); e.classList.toggle('toca', toca); if (id !== 'noar') e.setAttribute('aria-label', `Rádio: ${b.textContent}, ${s.textContent}. Trocar de música`); } this.marcaFaixas();
+  }
+  trocou(f) { if (f) { this.noAr(f); this.falta = true; } else this.noAr(); }
+  anuncia() { this.falta = false; const n = $('noar'); troca(n, 'pisca'); clearTimeout(this.tn); this.tn = setTimeout(() => troca(n, 'some'), 4800); }
+  radio(v) { if (!v) { this.mostra(...(F.jogo.pausado ? ['hud', 'pausa'] : ['abertura'])); return; } this.listaFaixas(); this.mostra('radio'); }
+  listaFaixas() {
+    const el = $('faixas'), S = F.jogo.som; el.className = F.FAIXAS.length > 8 ? 'tres' : ''; el.replaceChildren(...F.FAIXAS.map(f => { const d = document.createElement('div'), b = document.createElement('button'), n = document.createElement('b'), q = document.createElement('span'), a = document.createElement('a'); n.textContent = f.nome; q.textContent = `${f.quem}, ${f.lic}`; b.append(n, q); b.dataset.id = f.id; b.addEventListener('click', e => { e.stopPropagation(); S.acorda(); S.toque(.6); F.jogo.escolheFaixa(f); }); a.href = f.onde; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'site'; a.setAttribute('aria-label', `${f.nome} no site de quem fez`); d.append(b, a); return d; })); this.marcaFaixas();
+  }
+  marcaFaixas() { const S = F.jogo.som, liga = F.guarda.d.som === 1; if (!S) return; for (const b of $('faixas').querySelectorAll('button')) { const id = b.dataset.id, no = liga && !S.quer && S.faixa && S.faixa.id === id; b.classList.toggle('usa', !!no); b.classList.toggle('vem', !!(liga && S.quer && S.quer.id === id)); b.setAttribute('aria-pressed', !!no); } }
+
   graf(q) { $('bgraf').textContent = $('bpgraf').textContent = ['Gráficos no automático', 'Gráficos no máximo', 'Gráficos no leve'][q]; }
   carga(f, texto) { F.acende(f); if (texto) $('cargap').textContent = texto; }
   semCarga() { $('carga').style.opacity = 0; $('carga').style.pointerEvents = 'none'; setTimeout(() => $('carga').hidden = true, 750); if (this.rot) { $('gira').classList.add('on'); setTimeout(() => $('gira').classList.remove('on'), 5200); } }

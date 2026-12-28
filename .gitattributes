@@ -1,0 +1,6 @@
+* text=auto eol=lf
+frota/*.js -diff linguist-generated
+js/malhas*.js -diff linguist-generated
+js/interiores.js -diff linguist-generated
+js/frota.js -diff linguist-generated
+letras.css -diff linguist-generated

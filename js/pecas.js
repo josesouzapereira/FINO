@@ -1,0 +1,91 @@
+// Peças de rua montadas com caixas, canos e bolas. Metros; x para a direita, y para cima, z no sentido da pista.
+// O quarto número da cor é a luz própria: 0 recebe luz da rua, acima disso acende.
+window.FINO = window.FINO || {};
+{
+const F = FINO;
+class Obra {
+  constructor() { this.v = []; this.ix = []; }
+  vert(p, n, c) { this.v.push(p[0], p[1], p[2], n[0], n[1], n[2], c); return this.v.length / 7 - 1; }
+  quad(a, b, c, d, n, cor) { const i = [a, b, c, d].map(p => this.vert(p, n, cor)); this.ix.push(i[0], i[1], i[2], i[0], i[2], i[3]); }
+  caixa(x, y, z, w, h, p, cor) { // y é a base
+    const X = [x - w / 2, x + w / 2], Y = [y, y + h], Z = [z - p / 2, z + p / 2];
+    this.quad([X[0], Y[0], Z[0]], [X[1], Y[0], Z[0]], [X[1], Y[1], Z[0]], [X[0], Y[1], Z[0]], [0, 0, -1], cor); this.quad([X[1], Y[0], Z[1]], [X[0], Y[0], Z[1]], [X[0], Y[1], Z[1]], [X[1], Y[1], Z[1]], [0, 0, 1], cor);
+    this.quad([X[0], Y[0], Z[1]], [X[0], Y[0], Z[0]], [X[0], Y[1], Z[0]], [X[0], Y[1], Z[1]], [-1, 0, 0], cor); this.quad([X[1], Y[0], Z[0]], [X[1], Y[0], Z[1]], [X[1], Y[1], Z[1]], [X[1], Y[1], Z[0]], [1, 0, 0], cor);
+    this.quad([X[0], Y[1], Z[0]], [X[1], Y[1], Z[0]], [X[1], Y[1], Z[1]], [X[0], Y[1], Z[1]], [0, 1, 0], cor); this.quad([X[0], Y[0], Z[1]], [X[1], Y[0], Z[1]], [X[1], Y[0], Z[0]], [X[0], Y[0], Z[0]], [0, -1, 0], cor); return this;
+  }
+  cano(a, b, r, cor, lados = 6, r2 = r) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1; d.forEach((v, i) => d[i] = v / l);
+    const h = Math.abs(d[1]) < .9 ? [0, 1, 0] : [1, 0, 0]; let u = [h[1] * d[2] - h[2] * d[1], h[2] * d[0] - h[0] * d[2], h[0] * d[1] - h[1] * d[0]]; const lu = Math.hypot(...u); u = u.map(v => v / lu);
+    const w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]], A = [], B = [];
+    for (let i = 0; i <= lados; i++) { const t = i / lados * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), n = [0, 1, 2].map(k => u[k] * c + w[k] * s); A.push(this.vert(a.map((v, k) => v + n[k] * r), n, cor)); B.push(this.vert(b.map((v, k) => v + n[k] * r2), n, cor)); }
+    for (let i = 0; i < lados; i++) this.ix.push(A[i], B[i], B[i + 1], A[i], B[i + 1], A[i + 1]); return this;
+  }
+  fio(pts, r, cor, lados = 5) { for (let i = 0; i < pts.length - 1; i++) this.cano(pts[i], pts[i + 1], r, cor, lados); return this; }
+  bola(x, y, z, rx, ry, cor, la = 8, lo = 5) { const G = []; for (let j = 0; j <= lo; j++) { const f = j / lo * Math.PI, L = []; for (let i = 0; i <= la; i++) { const t = i / la * Math.PI * 2, n = [Math.sin(f) * Math.cos(t), Math.cos(f), Math.sin(f) * Math.sin(t)]; L.push(this.vert([x + n[0] * rx, y + n[1] * ry, z + n[2] * rx], n, cor)); } G.push(L); }
+    for (let j = 0; j < lo; j++) for (let i = 0; i < la; i++) this.ix.push(G[j][i], G[j + 1][i], G[j + 1][i + 1], G[j][i], G[j + 1][i + 1], G[j][i + 1]); return this; }
+  fecha() { const n = this.v.length / 7, b = new ArrayBuffer(n * 28), f = new Float32Array(b), u = new Uint8Array(b); for (let i = 0; i < n; i++) { for (let k = 0; k < 6; k++) f[i * 7 + k] = this.v[i * 7 + k]; const c = this.v[i * 7 + 6]; for (let k = 0; k < 4; k++) u[i * 28 + 24 + k] = Math.round(F.clamp(c[k] ?? 0, 0, 1) * 255); } return {dados: b, ib: new Uint16Array(this.ix), n: this.ix.length}; }
+}
+F.Obra = Obra;
+
+const cinza = [.16, .16, .18, 0], escuro = [.06, .06, .07, 0], concreto = [.20, .20, .21, 0], branco = [1, 1, 1];
+const luz = (a, c = branco) => [...c, a];
+const P = F.pecas = {};
+
+P.cubo = o => o.caixa(0, 0, 0, 1, 1, 1, [1, 1, 1, 0]);
+P.cuboLuz = o => o.caixa(0, 0, 0, 1, 1, 1, luz(.5));
+// grade de cano dos dois lados da pista, módulo de 8 m
+P.grade = o => { for (const y of [.46, .76, 1.06]) for (let z = -4; z < 4; z += 4) o.cano([0, y, z], [0, y, z + 4], .036, cinza, 6); for (let z = -3; z < 4; z += 2) o.caixa(0, 0, z, .08, 1.12, .08, cinza); o.caixa(0, 0, 0, .30, .20, 8, concreto); };
+P.mureta = o => { const p = [[-.32, 0], [-.30, .10], [-.13, .34], [-.09, .92], [.09, .92], [.13, .34], [.30, .10], [.32, 0]]; for (let z = -4; z < 4; z += 4) for (let i = 0; i < p.length - 1; i++) { const [a, b] = [p[i], p[i + 1]], n = [-(b[1] - a[1]), b[0] - a[0], 0], l = Math.hypot(n[0], n[1]); o.quad([a[0], a[1], z], [a[0], a[1], z + 4], [b[0], b[1], z + 4], [b[0], b[1], z], [n[0] / l, n[1] / l, 0], concreto); }
+  for (const z of [-2, 2]) { o.caixa(-.12, .62, z, .05, .09, .14, luz(.10, [1, .55, .08])); o.caixa(.12, .62, z, .05, .09, .14, luz(.10, [1, .55, .08])); } };
+// poste de sódio: o braço aponta para x negativo
+P.poste = o => { o.cano([0, 0, 0], [0, 7.6, 0], .10, escuro, 7, .06); o.fio([[0, 7.6, 0], [-.35, 7.95, 0], [-1.7, 8.1, 0]], .045, escuro); o.caixa(-2.05, 7.99, 0, .82, .13, .30, escuro); o.caixa(-2.05, 7.95, 0, .66, .045, .22, luz(1)); };
+P.suzuran = o => { const v = [.55, .03, .02, 0]; o.cano([0, 0, 0], [0, 5.1, 0], .085, v, 7, .06); o.caixa(0, 0, 0, .34, .5, .34, v); o.fio([[-.85, 4.25, 0], [-.45, 4.65, 0], [0, 4.7, 0], [.45, 4.65, 0], [.85, 4.25, 0]], .035, v); o.fio([[-.5, 5.0, 0], [0, 5.35, 0], [.5, 5.0, 0]], .03, v);
+  for (const [x, y, r] of [[-.85, 3.93, .25], [.85, 3.93, .25], [-.42, 4.36, .21], [.42, 4.36, .21], [0, 5.72, .27]]) o.bola(x, y, 0, r, r * 1.24, luz(.19, [1, .70, .44]), 10, 6); };
+P.torii = o => { const v = [.62, .035, .015, 0], L = 7.0, t = luz(.62, [1, .10, .05]); for (const s of [-1, 1]) { o.cano([s * L, 0, 0], [s * (L - .32), 8.1, 0], .34, v, 12, .29); o.cano([s * L, 0, 0], [s * L, .9, 0], .42, [.03, .03, .03, 0], 12, .41); o.fio([[s * (L - .42), .95, -.12], [s * (L - .66), 6.4, -.12]], .035, t); }
+  o.caixa(0, 6.55, 0, 2 * L + 1.6, .52, .34, v); const N = 10; for (let i = 0; i < N; i++) { const a = -1 + 2 * i / N, b = a + 2 / N, y = q => 8.05 + .75 * Math.pow(Math.abs(q), 2.6); const xa = a * (L + 2.1), xb = b * (L + 2.1); for (const [dy, h, w, c] of [[0, .46, .52, v], [.46, .30, .78, [.035, .03, .035, 0]]]) { const m = (y(a) + y(b)) / 2 + dy; o.quad([xa, y(a) + dy, -w / 2], [xb, y(b) + dy, -w / 2], [xb, y(b) + dy + h, -w / 2], [xa, y(a) + dy + h, -w / 2], [0, 0, -1], c); o.quad([xa, y(a) + dy, w / 2], [xb, y(b) + dy, w / 2], [xb, y(b) + dy, -w / 2], [xa, y(a) + dy, -w / 2], [0, -1, 0], c); o.quad([xa, y(a) + dy + h, -w / 2], [xb, y(b) + dy + h, -w / 2], [xb, y(b) + dy + h, w / 2], [xa, y(a) + dy + h, w / 2], [0, 1, 0], c); } o.cano([xa, y(a) - .07, -.30], [xb, y(b) - .07, -.30], .04, t, 5); }
+  o.fio([[-L + .75, 6.47, -.2], [L - .75, 6.47, -.2]], .035, t); o.caixa(0, 7.05, 0, .62, 1.05, .30, v); };
+P.varal = o => { const L = 9.5, y = x => 5.75 + 1.75 * (x / L) * (x / L), N = 10; for (let i = 0; i < N; i++) { const a = -L + 2 * L * i / N, b = a + 2 * L / N; o.cano([a, y(a), 0], [b, y(b), 0], .014, escuro, 4); if (i) o.bola(a, y(a) - .46, 0, .29, .37, luz(i % 2 ? .17 : .10, i % 2 ? [1, .07, .03] : [1, .62, .34]), 11, 6); } };
+// túnel: módulo de 8 m com paredes, teto e as linhas de luz
+F.perfilTunel = hw => { const w = hw + 1.25, h = 5.7, r = 2.3, p = [[-w, 0], [-w, h - r]]; for (let i = 1; i < 7; i++) { const t = i / 6 * Math.PI / 2; p.push([-w + r - r * Math.cos(t), h - r + r * Math.sin(t)]); } return p.concat(p.map(([x, y]) => [-x, y]).reverse()); };
+P.tunel = o => { const p = F.perfilTunel(5.85), c = [.11, .10, .10, 0], a = luz(.42, [1, .20, .025]); for (let z = -4; z < 4; z += 4) for (let i = 0; i < p.length - 1; i++) { const A = p[i], B = p[i + 1], n = [B[1] - A[1], -(B[0] - A[0]), 0], l = Math.hypot(n[0], n[1]) || 1; o.quad([A[0], A[1], z], [A[0], A[1], z + 4], [B[0], B[1], z + 4], [B[0], B[1], z], [n[0] / l, n[1] / l, 0], c); }
+  for (let i = 0; i < p.length - 1; i++) { const q = .06, A = p[i], B = p[i + 1]; if (A[1] < .02) A[1] = 0; o.cano([A[0] * (1 - q / 8), A[1], -4], [B[0] * (1 - q / 8), B[1] - .05, -4], .032, a, 5); }
+  for (const s of [-1, 1]) { o.caixa(s * 7.02, 1.0, 0, .05, .07, 8, luz(.30, [1, .17, .02])); for (const z of [-2, 2]) { o.caixa(s * 1.7, 5.50, z, .34, .06, 2.3, luz(1, [1, .34, .08])); } o.caixa(s * 6.7, 0, 0, .8, .24, 8, concreto); } };
+P.boca = o => { const w = 7.1, c = [.09, .09, .10, 0]; o.caixa(-w - 21, 0, 0, 42, 13, 1.2, c); o.caixa(w + 21, 0, 0, 42, 13, 1.2, c); o.caixa(0, 5.72, 0, 2 * w, 7.28, 1.2, c); const p = F.perfilTunel(5.85), a = luz(.7, [1, .22, .03]); for (const d of [.0, .55]) { const q = p.map(([x, y]) => [x * (1 + d / 7), y > 0 ? y + d : 0, -.72]); o.fio(q, .05, a, 6); } };
+P.portico = o => { for (const s of [-1, 1]) o.cano([s * 1, 0, 0], [s * 1, 1, 0], .010, cinza, 6); };
+P.treliça = o => { for (const y of [0, .8]) for (const z of [-.25, .25]) o.cano([-.5, y, z], [.5, y, z], .045, cinza, 5); for (let i = 0; i < 12; i++) { const a = -.5 + i / 12, b = a + 1 / 12; o.cano([a, i % 2 ? .8 : 0, -.25], [b, i % 2 ? 0 : .8, -.25], .03, cinza, 4); } };
+P.viaduto = o => { o.caixa(0, 6.6, 0, 90, 1.1, 7, [.10, .10, .12, 0]); for (const z of [-3.4, 3.4]) { o.caixa(0, 7.7, z, 90, .9, .16, [.10, .10, .12, 0]); } o.caixa(0, 7.35, -3.62, 90, .10, .08, luz(.42, [.14, .30, 1])); o.caixa(0, 6.62, -3.55, 90, .05, .05, luz(.25, [.14, .30, 1])); for (const x of [-34, -13.5, 13.5, 34]) o.caixa(x, 0, 0, 1.5, 6.6, 1.5, concreto); };
+P.mastro = o => { o.cano([0, 0, 0], [0, 21, 0], .22, escuro, 8, .11); for (let i = 0; i < 8; i++) { const t = i / 8 * Math.PI * 2; o.caixa(Math.cos(t) * .95, 20.6, Math.sin(t) * .95, .42, .13, .42, luz(.9, [.84, .92, 1])); } o.cano([-.95, 20.9, 0], [.95, 20.9, 0], .05, escuro); o.cano([0, 20.9, -.95], [0, 20.9, .95], .05, escuro); };
+// ponte estaiada genérica: dois mastros inclinados e um leque de cabos acesos
+P.estai = o => { const L = 10.7, c = [.15, .15, .17, 0], t = luz(.36, [.10, .62, 1]); for (const s of [-1, 1]) { o.cano([s * L, -2, 0], [s * 3.1, 34, 0], .95, c, 8, .62); o.cano([s * 3.1, 34, 0], [s * 1.6, 56, 0], .62, c, 8, .42); o.fio([[s * (L - 1.05), 1, -.5], [s * 2.4, 34, -.5], [s * 1.2, 55, -.5]], .06, luz(.6, [.5, .85, 1])); } o.caixa(0, 33, 0, 7.4, 1.6, 1.5, c); o.caixa(0, 9.2, 0, 19, 1.1, 1.3, c);
+  for (let i = 1; i < 12; i++) for (const s of [-1, 1]) for (const d of [-1, 1]) o.cano([s * 1.9, 30 + i * 2.05, 0], [s * 10.1, .9, d * i * 8.6], .038, t, 4); };
+P.semaforo = o => { o.cano([0, 0, 0], [0, 6.2, 0], .09, escuro, 7); o.cano([0, 6.0, 0], [-5.2, 6.2, 0], .055, escuro); o.caixa(-4.7, 5.6, 0, 1.25, .46, .26, escuro); o.bola(-5.1, 5.83, -.14, .15, .15, luz(.9, [.05, 1, .55]), 8, 5); o.bola(-4.7, 5.83, -.14, .15, .15, [.03, .02, 0, 0], 8, 5); o.bola(-4.3, 5.83, -.14, .15, .15, [.03, 0, 0, 0], 8, 5); };
+// poste de fiação de 28 m em 28 m, com a barriga dos fios
+P.fiacao = o => { o.cano([0, 0, 0], [0, 9.6, 0], .15, [.13, .12, .12, 0], 7, .11); o.caixa(0, 8.9, 0, 2.2, .12, .12, escuro); o.caixa(0, 7.7, 0, 1.3, .10, .10, escuro); o.cano([.42, 6.4, 0], [.42, 7.4, 0], .27, [.12, .12, .13, 0], 9); for (const [x, y, b] of [[-1, 9.05, .9], [-.4, 9.05, .8], [.5, 9.05, .85], [1, 9.05, .95], [-.55, 7.8, 1.2], [.55, 7.8, 1.35], [0, 6.9, 1.0], [.1, 6.7, 1.5]]) { const N = 5, q = []; for (let i = 0; i <= N; i++) { const t = i / N; q.push([x, y - b * 4 * t * (1 - t), t * 28]); } o.fio(q, .017, [.02, .02, .02, 0], 3); } };
+P.maquina = o => o.caixa(0, 0, 0, .82, 1.86, .92, [.10, .10, .12, 0]);
+P.outdoor = o => { o.cano([0, 0, 0], [0, 9, 0], .34, escuro, 9); o.caixa(0, 8.7, .32, 11.4, 5.7, .5, [.05, .05, .06, 0]); };
+P.varanda = o => { o.caixa(0, 0, 0, 1.15, .14, 2.5, concreto); for (let i = 0; i < 7; i++) o.caixa(-.55, .14, -1.2 + i * .4, .03, .85, .03, cinza); o.caixa(-.55, .96, 0, .05, .05, 2.5, cinza); };
+// relevo da fachada; x positivo aponta para a rua (o sinal da escala espelha)
+P.ar = o => { const c = [.34, .34, .35, 0], e = [.05, .05, .055, 0]; o.caixa(.22, 0, 0, .40, .62, .84, c); o.caixa(.13, -.10, -.30, .26, .10, .05, e); o.caixa(.13, -.10, .30, .26, .10, .05, e); const N = 10, M = [.424, .31, -.10]; for (const [r0, r1, k] of [[0, .22, e], [.22, .25, c]]) for (let i = 0; i < N; i++) { const a = i / N * 6.2832, b = (i + 1) / N * 6.2832, q = (r, t) => [M[0], M[1] + Math.sin(t) * r, M[2] + Math.cos(t) * r]; o.quad(q(r0, a), q(r1, a), q(r1, b), q(r0, b), [1, 0, 0], k); } for (let i = 0; i < 4; i++) o.caixa(.426, .10 + i * .12, .27, .012, .05, .20, e); };
+P.toldo = o => { const n = [.42, .90, 0]; for (let i = 0; i < 12; i++) { const a = -.5 + i / 12, b = a + 1 / 12, k = i % 2 ? [1, 1, 1, 0] : [.30, .30, .30, 0]; o.quad([0, .52, a], [1.15, 0, a], [1.15, 0, b], [0, .52, b], n, k); o.quad([0, .50, b], [1.15, -.02, b], [1.15, -.02, a], [0, .50, a], [-.42, -.90, 0], [.2, .2, .2, 0]); o.quad([1.15, 0, a], [1.15, -.20, a], [1.15, -.20, b], [1.15, 0, b], [1, 0, 0], k); } };
+P.canoparede = o => { o.cano([0, 0, 0], [0, 1, 0], .055, [.16, .15, .15, 0], 6); o.cano([0, 0, .22], [0, 1, .22], .03, [.10, .10, .11, 0], 5); };
+// letreiro FINO em tubo de verdade, em pé na rua: a letra nunca se encosta e o carro passa no vão
+F.LETREIRO = {"F":[[[0.382,0.979],[0.064,0.979],[0.053,0.978],[0.042,0.973],[0.033,0.967],[0.027,0.958],[0.022,0.947],[0.021,0.936],[0.021,0.021]],[[0.099,0.519],[0.331,0.519]]],"I":[[[0.096,0.021],[0.096,0.979]]],"N":[[[0.021,0.021],[0.021,0.979]],[[0.465,0.021],[0.465,0.979]],[[0.099,0.979],[0.388,0.021]]],"O":[[[0.19,0.979],[0.187,0.979],[0.144,0.974],[0.104,0.957],[0.07,0.93],[0.043,0.896],[0.026,0.856],[0.021,0.813],[0.021,0.187],[0.026,0.144],[0.043,0.104],[0.07,0.07],[0.104,0.043],[0.144,0.026],[0.187,0.021],[0.19,0.021]],[[0.268,0.979],[0.271,0.979],[0.314,0.974],[0.354,0.957],[0.389,0.93],[0.415,0.896],[0.432,0.856],[0.438,0.813],[0.438,0.187],[0.432,0.144],[0.415,0.104],[0.389,0.07],[0.354,0.043],[0.314,0.026],[0.271,0.021],[0.268,0.021]]]}; // linhas de centro exportadas por oficina/letra.py, em alturas de letra
+F.letreiroTitulo = {altura: 8.2, larg: .64, centro: 0}; // centro = meio do vão entre o I e o N
+P.letreiro = o => { const {altura: H, larg: k} = F.letreiroTitulo, vao = 2.5, larg = {}; let tot = 0; for (const ch of 'FINO') { const xs = F.LETREIRO[ch].flat().map(p => p[0]); larg[ch] = [Math.min(...xs), Math.max(...xs)]; tot += (larg[ch][1] - larg[ch][0]) * H * k; } tot += 3 * vao;
+  let x = -tot / 2; const c = luz(.86), pos = {}; for (const ch of 'FINO') { const [a, b] = larg[ch], w = (b - a) * H * k; for (const t of F.LETREIRO[ch]) o.fio(t.map(([u, v]) => [x + (u - a) * H * k, .05 + v * H, 0]), .064, c, 8); pos[ch] = [x, x + w]; x += w + vao; } F.letreiroTitulo.centro = (pos.I[1] + pos.N[0]) / 2; F.letreiroTitulo.pos = pos; };
+// gente: a transparência da cor diz que pedaço é (0 roupa, .2 e .4 pernas, .6 pele e o resto, .9 cabo do guarda-chuva)
+F.gente = o => { const roupa = [1, 1, 1, 0], pele = [.42, .24, .16, .6], perna = [.045, .045, .06], cab = [.03, .025, .03, .6], sola = [.10, .10, .11], N = 9;
+  const anel = (perfil, cor, ax = 1, az = 1, cz = 0) => { const G = perfil.map(([y, r], j) => { const L = [], a = perfil[Math.max(0, j - 1)], b = perfil[Math.min(perfil.length - 1, j + 1)]; let ny = -(b[1] - a[1]), nr = b[0] - a[0]; const l = Math.hypot(ny, nr) || 1; for (let i = 0; i <= N; i++) { const t = i / N * Math.PI * 2; L.push(o.vert([Math.cos(t) * r * ax, y, Math.sin(t) * r * az + cz], [Math.cos(t) * nr / l, ny / l, Math.sin(t) * nr / l], cor)); } return L; }); for (let j = 0; j < G.length - 1; j++) for (let i = 0; i < N; i++) o.ix.push(G[j][i], G[j + 1][i], G[j + 1][i + 1], G[j][i], G[j + 1][i + 1], G[j][i + 1]); };
+  anel([[.62, .215], [.70, .205], [.98, .160], [1.14, .175], [1.34, .195], [1.42, .150], [1.47, .062], [1.50, .058]], roupa, 1.12, .74); anel([[1.44, .055], [1.52, .050]], pele); o.bola(0, 1.605, .012, .092, .118, pele, 8, 6); o.bola(0, 1.635, -.022, .106, .108, cab, 8, 5);
+  for (const [s, a] of [[-1, .2], [1, .4]]) { o.cano([s * .085, .86, 0], [s * .085, .47, .01], .078, [...perna, a], 7, .058); o.cano([s * .085, .48, .01], [s * .085, .08, -.02], .058, [...perna, a], 7, .042); o.caixa(s * .085, 0, .035, .085, .075, .25, [...sola, a]); }
+  o.fio([[-.215, 1.37, 0], [-.265, 1.10, -.02], [-.235, .84, .06]], .044, roupa, 6); o.bola(-.235, .80, .07, .038, .048, pele, 6, 4); o.fio([[.215, 1.37, 0], [.262, 1.12, .05], [.175, 1.18, .235]], .044, roupa, 6); o.bola(.165, 1.20, .25, .038, .042, pele, 6, 4); // o braço direito segura o cabo
+  o.caixa(-.30, .62, .06, .07, .24, .22, [.12, .07, .04, .6]); o.cano([.165, 1.10, .25], [.06, 2.06, .06], .008, [.35, .35, .38, .9], 5); for (let i = 0; i < 8; i++) { const t = i / 8 * Math.PI * 2, p = (r, y) => [.06 + Math.cos(t) * r, y, .06 + Math.sin(t) * r]; o.fio([p(0, 2.06), p(.30, 2.00), p(.50, 1.86)], .005, [.20, .20, .22, .9], 3); } };
+F.domo = o => { const N = 16, G = []; for (const [r, y, ny] of [[0, 2.075, 1], [.17, 2.05, .9], [.34, 1.985, .75], [.46, 1.90, .55], [.54, 1.80, .4]]) { const L = []; for (let i = 0; i <= N; i++) { const t = i / N * Math.PI * 2, m = i & 1 ? 1 - .10 * (r / .54) ** 2 : 1, h = Math.sqrt(1 - ny * ny); L.push(o.vert([.06 + Math.cos(t) * r * m, y + (i & 1 ? .02 * r / .54 : 0), .06 + Math.sin(t) * r * m], [Math.cos(t) * h, ny, Math.sin(t) * h], [1, 1, 1, .9])); } G.push(L); } for (let j = 0; j < 4; j++) for (let i = 0; i < N; i++) o.ix.push(G[j][i], G[j + 1][i], G[j + 1][i + 1], G[j][i], G[j + 1][i + 1], G[j][i + 1]); };
+P.garagem = o => { const t = luz(.55, [.92, .95, 1.1]), v = luz(.30, [.30, .10, 1]), m = luz(.40, [1, .10, .72]); for (let i = 0; i < 4; i++) { const x = -2.55 + 1.7 * i; o.caixa(x, 3.02, 0, .05, .05, 7.6, t); o.caixa(x, 3.07, 0, .16, .05, 7.8, escuro); }
+  // paredes e forro
+  { const c = [.2, .2, .2, 0], X = 6.34, Z = 9.14, Y = 3.22; for (const s of [-1, 1]) { o.quad([s * X, 0, -Z], [s * X, 0, Z], [s * X, Y, Z], [s * X, Y, -Z], [-s, 0, 0], c); o.quad([-X, 0, s * Z], [X, 0, s * Z], [X, Y, s * Z], [-X, Y, s * Z], [0, 0, -s], c); } o.quad([-X, Y, -Z], [X, Y, -Z], [X, Y, Z], [-X, Y, Z], [0, -1, 0], c); }
+  // tubos em pé nas paredes, com um vão no meio de cada um
+  for (let z = -8; z <= 8; z += 1.6) for (const s of [-1, 1]) { o.cano([s * 6.2, .10, z], [s * 6.2, 1.28, z], .022, v, 5); o.cano([s * 6.2, 1.40, z], [s * 6.2, 2.7, z], .022, v, 5); }
+  // o nome no fundo e na porta
+  for (const [z, s] of [[9.0, 1], [-9.0, -1]]) { let x = -2.2; for (const ch of 'FINO') { let mx = 0; for (const q of F.LETREIRO[ch]) { o.fio(q.map(([a, b]) => [s * (x + a * 1.55), .55 + b * 1.7, z]), .026, m, 6); for (const w of q) mx = Math.max(mx, w[0]); } x += mx * 1.55 + .42; } } };
+}

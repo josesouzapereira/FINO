@@ -67,14 +67,14 @@ F.GRUPOS = [['Carro', ['carro']], ['Cor', ['pintura', 'acab', 'adesivo']], ['Luz
 
 const CHAVE = 'fino.1', INICIO = { v: 1, longe: 0, finos: 0, vaos: 0, turbos: 0, retrovisores: 0, melhor: null, pontos: 0, dist: 0, km: 0, corridas: 0, rodou: {}, tem: {}, visual: {}, usa: { carro: 'navalha', medida: [285, 85, 34], placa: '1308' }, som: 1, viu: 0, graf: 0 };
 for (const k in F.PECAS) { INICIO.tem[k] = []; INICIO.usa[k] = INICIO.usa[k] || F.PECAS[k].itens[0].id; } INICIO.usa.neon = 'violeta'; INICIO.usa.escape = 'fabrica'; INICIO.usa.asa = 'rua'; INICIO.usa.pintura = 'piche';
-const VISUAL = Object.keys(F.PECAS).filter(k => k !== 'carro').concat('medida');
+const VISUAL = Object.keys(F.PECAS).filter(k => k !== 'carro').concat('medida', 'of');
 // placa 00-01, um centímetro: abre tudo enquanto estiver no carro
 F.tem = (k, p) => (!p.como && !p.chave) || F.guarda.d.tem[k].includes(p.id) || F.guarda.d.usa.placa === '0001';
 F.abre = id => { const d = F.guarda.d; if (F.chaves() < 1 || d.tem.carro.includes(id)) return false; d.tem.carro.push(id); F.guarda.grava(); return true; };
 // cada carro guarda o próprio visual
-F.padrao = id => { const o = {}; for (const k of VISUAL) o[k] = k === 'medida' ? [...(K[id].fabrica && K[id].fabrica.cor || INICIO.usa.medida)] : ['pintura', 'acab', 'adesivo', 'roda', 'aro', 'asa', 'escape', 'susp'].includes(k) ? 'fabrica' : INICIO.usa[k]; for (const k of ['neon', 'farol', 'lente', 'vidro', 'teto', 'fogo']) if (K[id].fabrica && K[id].fabrica[k]) o[k] = K[id].fabrica[k]; return o; };
+F.padrao = id => { const o = {}; for (const k of VISUAL) o[k] = k === 'of' ? {} : k === 'medida' ? [...(K[id].fabrica && K[id].fabrica.cor || INICIO.usa.medida)] : ['pintura', 'acab', 'adesivo', 'roda', 'aro', 'asa', 'escape', 'susp'].includes(k) ? 'fabrica' : INICIO.usa[k]; for (const k of ['neon', 'farol', 'lente', 'vidro', 'teto', 'fogo']) if (K[id].fabrica && K[id].fabrica[k]) o[k] = K[id].fabrica[k]; return o; };
 F.visualDe = id => { const d = F.guarda.d; return id === d.usa.carro ? d.usa : { ...F.padrao(id), ...d.visual[id], carro: id, placa: d.usa.placa }; };
-F.troca = id => { const d = F.guarda.d, u = d.usa; if (id === u.carro) return; const o = {}; for (const k of VISUAL) o[k] = u[k]; d.visual[u.carro] = o; d.usa = JSON.parse(JSON.stringify(F.visualDe(id))); F.guarda.grava(); };
+F.troca = id => { const d = F.guarda.d, u = d.usa; if (id === u.carro) return; const o = {}; for (const k of VISUAL) o[k] = u[k]; d.visual[u.carro] = JSON.parse(JSON.stringify(o)); d.usa = JSON.parse(JSON.stringify(F.visualDe(id))); F.guarda.grava(); };
 const solta = (q, t) => { const novas = []; for (const k in F.PECAS) for (const p of F.PECAS[k].itens) if (p.ok && !t.tem[k].includes(p.id) && p.ok(q, t)) { t.tem[k].push(p.id); novas.push({ k, p }); } return novas; };
 F.guarda = { // o progresso fica neste aparelho; se o navegador não deixar gravar, vale só enquanto o jogo está aberto
   d: JSON.parse(JSON.stringify(INICIO)),
@@ -99,6 +99,8 @@ F.malhas = F.malhas || {}; const vindo = {};
 F.carrega = id => { const C = K[id]; if (!C || !C.frota || F.malhas[id] || (F.jogo && F.jogo.pintor && F.jogo.pintor.V && F.jogo.pintor.V[id])) return Promise.resolve(true); return vindo[id] = vindo[id] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `frota/${id}.js`; s.onload = () => F.folhas(F.malhas[id]).then(() => { vindo[id] = null; ok(true); }, e => { vindo[id] = null; F.malhas[id] = null; no(e); }); s.onerror = () => { vindo[id] = null; s.remove(); no(new Error('não veio')); }; document.head.append(s); }); };
 // as folhas vêm como imagem dentro do arquivo: abre antes de usar
 F.folhas = m => { const abre = s => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('folha')); i.src = 'data:image/webp;base64,' + s; }); return Promise.all([abre(m.A), abre(m.B), m.C ? abre(m.C) : 0]).then(([a, b, c]) => { m.A = a; m.B = b; m.C = c; }); };
+// roda nova: a malha só desce quando alguém escolhe
+F.carregaRoda = id => { const k = 'rd:' + id; if (F.malhas[k]) return Promise.resolve(true); return vindo[k] = vindo[k] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = `rodas/${id}.js`; s.onload = () => { vindo[k] = null; ok(true); }; s.onerror = () => { vindo[k] = null; s.remove(); no(new Error('não veio')); }; document.head.append(s); }); };
 F.TOTAL_LOTES = 17;
 F.chamaLote = () => { const s = document.createElement('script'); s.src = `frota/lote${Math.random() * F.TOTAL_LOTES | 0}.js`; s.onload = () => s.remove(); document.head.append(s); };
 F.lote = (m, fo) => { F.folhas(fo).then(() => { F.loteNovo = [m, fo]; }, () => { }); };

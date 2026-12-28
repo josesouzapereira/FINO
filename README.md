@@ -6,9 +6,23 @@ Um jogo de dirigir à noite, com o celular deitado e dois polegares. Você costu
 
 **[Jogar no navegador](https://josesouzapereira.github.io/FINO/)**
 
-Seis bairros, 176 carros e uma garagem com 92 opções. Não precisa instalar nada.
+Seis bairros, 176 carros e uma oficina com mais de 500 opções. Não precisa instalar nada.
 
-![Oito telas do jogo: os bairros Centro, Liberdade, Túnel, Marginal, Minhocão e Apagão, a garagem com um carro laranja no elevador e a tela de fim com a foto do passe mais fino](telas.jpg)
+![Oito telas do jogo: os bairros Centro, Liberdade, Túnel, Marginal, Minhocão e Apagão, a oficina com um cupê preto de chamas na bancada de para-choques e a tela de fim com a foto do passe mais fino](telas.jpg)
+
+## Oficina
+
+![Seis carros montados na oficina: um cupê preto com chamas, um azul de para-lama largo e escape grosso, um laranja com compressor saindo do capô, um holográfico com tela no porta-malas, um jipe camuflado com barra na frente e um azul de capô aberto com um V12](oficina.jpg)
+
+Dá para mudar quase tudo em qualquer um dos 176 carros:
+
+- **Lataria:** para-choques, saias, para-lamas, capô, asa, difusor, teto, retrovisor e escape.
+- **Motor:** 14 motores, turbo, compressor, cornetas e nitro. Mudam o som e o desempenho. Sem mexer no motor, o carro dirige como sempre.
+- **Rodas:** 57 desenhos, aro, pneu, freio, altura e postura.
+- **Pintura:** uma cor para cada parte, 26 acabamentos e vinil em até 16 camadas.
+- **Luz e cabine:** farol, lanterna, neon, vidro, bancos, gaiola e som.
+
+Com pressa, use um kit completo ou o "Na sorte", que monta um carro aleatório.
 
 ## Como jogar
 
@@ -21,7 +35,8 @@ Seis bairros, 176 carros e uma garagem com 92 opções. Não precisa instalar na
 | Pausa | Dois risquinhos no canto | P ou Esc |
 
 - Passe perto dos carros sem encostar. Passes seguidos valem mais.
-- Peça e carro se ganham por façanha, nunca por compra. O que você abriu fica salvo no navegador.
+- Carro se ganha por façanha, nunca por compra. Na oficina, quase tudo já vem aberto. O que você abriu e montou fica salvo no navegador.
+- Para-lama largo alarga o carro de verdade: fica mais difícil passar, e o fino vale mais.
 - No menu do navegador, "Adicionar à Tela de Início" abre o jogo em tela cheia.
 - Está engasgando? Toque em "Gráficos" na abertura e escolha o leve.
 
@@ -48,12 +63,15 @@ O rádio só toca pelo servidor. Aberto direto da pasta, o jogo usa uma trilha s
 | `js/materiais.js`, `js/atlas.js`, `js/fita.js` | Texturas, letreiros e a luz que eles jogam na rua |
 | `js/pecas.js`, `js/pecas2.js`, `js/vida.js` | Poste, ponto, trem, chuva, gente e o que acontece na rua |
 | `js/carros.js`, `js/frota.js`, `js/interiores.js`, `js/malhas*.js` | Ficha, pele, interior e malha dos carros |
-| `js/garagem.js`, `js/adesivos.js` | Peças, adesivos e o que abre cada um |
+| `js/garagem.js`, `js/adesivos.js` | Progresso, adesivos e o que abre cada coisa |
+| `js/oficina.js`, `js/bancada.js`, `js/vinil.js` | As opções da oficina, os kits, as bancadas e o vinil em camadas |
+| `js/funilaria.js`, `js/lataria.js`, `js/desenhos.js`, `js/detalhes.js`, `js/encaixe.js`, `js/pele.js` | As peças, fabricadas na medida de cada carro |
+| `js/motores.js`, `js/aros.js` | Os motores e as rodas |
 | `js/som.js`, `js/radio.js`, `js/faixas.js` | Os efeitos sintetizados, o rádio e a lista de músicas |
 | `js/tela.js` | Os textos e o toque |
 | `musica/` | As músicas do rádio |
-| `frota/` | Um arquivo por carro, baixado só quando ele aparece |
-| `capa.jpg`, `telas.jpg`, `icone*.png` | Imagem de compartilhamento, telas deste texto e ícones |
+| `frota/`, `rodas/` | Um arquivo por carro e por roda, baixado só quando aparece |
+| `capa.jpg`, `telas.jpg`, `oficina.jpg`, `icone*.png` | Imagem de compartilhamento, telas deste texto e ícones |
 | `licencas/` | Licença da letra japonesa |
 
 ## Como é feito
@@ -64,6 +82,7 @@ O rádio só toca pelo servidor. Aberto direto da pasta, o jogo usa uma trilha s
 - As texturas da cidade, os letreiros e os efeitos de som são gerados na hora, por código. Não tem foto.
 - A música é o rádio do carro: abafa com a cidade apagada, abre quando ela acende, acelera no turbo e para na batida.
 - A qualidade do desenho sobe e desce sozinha, conforme o aparelho aguenta.
+- Peça de oficina não vem pronta: o jogo mede a malha do carro, molda a peça em cima e serra a lataria que ficou embaixo.
 - Os carros e as marcas são inventados.
 
 ## Créditos

@@ -3,6 +3,7 @@
 window.FINO = window.FINO || {};
 {
 const F = FINO, C = F.clamp;
+F.FORCA = { topo: 1, arr: 1, vira: 1, turbo: 1 }; // o que o motor montado na oficina muda
 let LARG = 1.86, COMP = 4.52, FATOR = 1; // medidas do carro escolhido e quanto vale cada ponto com ele
 const VT = 20, VOLTA_CONTRA = -24; // velocidade do trânsito (m/s)
 const TIPO = { SEDA: 0, TAXI: 1, HATCH: 2, VAN: 3, BAU: 4, ONIBUS: 5, MOTO: 6, PULGA: 7, CACAMBA: 8, BARCA: 9 };
@@ -51,7 +52,7 @@ F.Regras = class {
     oc.sort((p, q) => p[0] - q[0]); const L = []; let a = a0; for (const [p, q] of oc) { if (p > a) L.push([a, Math.min(p, b0)]); a = Math.max(a, q); } if (a < b0) L.push([a, b0]); return L.filter(([p, q]) => q - p > .10);
   }
   povoa() {
-    const t = this.tempo, rel = Math.max(25, 52 + 14 * this.dific - VT); // quanto o jogador ganha do trânsito por segundo
+    const t = this.tempo, rel = Math.max(25, (52 + 14 * this.dific) * Math.max(1, F.FORCA.topo) - VT); // quanto o jogador ganha do trânsito por segundo
     // sentido normal
     while (this.proxG + VT * t < this.s + 430) {
       const s = this.proxG + VT * t, f = this.faixas(s), resta = f.l.fim - s; let ok = false; const D = this.dific;
@@ -75,14 +76,14 @@ F.Regras = class {
   // ---------------------------------------------------------------- um passo de dt segundos
   passo(dt, e) {
     this.tempo += dt; if (!this.viva) return this.passoBatida(dt);
-    const l = this.lug = F.lugar(this.s), via = F.via(this.s, this.tw = this.tw || {}), hw = via.hw, D = this.dific, topo = 52 + 11 * D + 3 * l.volta; this.topo = topo;
+    const l = this.lug = F.lugar(this.s), via = F.via(this.s, this.tw = this.tw || {}), hw = via.hw, D = this.dific, FO = F.FORCA, topo = (52 + 11 * D + 3 * l.volta) * FO.topo; this.topo = topo;
     // turbo
-    if (e.turbo && this.pronto && this.turboT <= 0) { this.turboT = 4.4; this.pronto = false; this.turbos++; this.ev('turbo'); }
+    if (e.turbo && this.pronto && this.turboT <= 0) { this.turboT = 4.4 * FO.turbo; this.pronto = false; this.turbos++; this.ev('turbo'); }
     if (this.turboT > 0) { this.turboT -= dt; if (this.turboT <= 0) this.ev('fimTurbo'); } const T = this.turboT > 0; this.turbo += ((T ? 1 : 0) - this.turbo) * (1 - Math.exp(-dt * (T ? 9 : 3.2)));
     // velocidade
-    const gas = e.gas ? 1 : 0, fr = e.freio && !T ? 1 : 0; this.gas = gas; this.freio += (fr - this.freio) * (1 - Math.exp(-dt * 16)); const alvo = T ? topo + 29 : fr ? 19 : gas ? topo : 36, k = T ? 2.7 : fr ? 2.1 : gas ? .78 : .55; this.v += (alvo - this.v) * (1 - Math.exp(-k * dt));
+    const gas = e.gas ? 1 : 0, fr = e.freio && !T ? 1 : 0; this.gas = gas; this.freio += (fr - this.freio) * (1 - Math.exp(-dt * 16)); const alvo = T ? topo + 29 : fr ? 19 : gas ? topo : 36, k = T ? 2.7 : fr ? 2.1 : gas ? .78 * FO.arr : .55; this.v += (alvo - this.v) * (1 - Math.exp(-k * dt));
     // direção: responde na hora, com um pouco de peso; a curva empurra para fora
-    const lat = (5.4 + .078 * this.v) * C(e.vira, -1, 1); this.vx += (lat - this.vx) * (1 - Math.exp(-dt / (Math.abs(e.vira) > .02 ? .085 : .10))); const curva = F.curva(this.s) * l.b.curva; this.x += (this.vx - curva * Math.pow(this.v / 55, 1.2) * .62) * dt; this.s += this.v * dt; this.esterco += (C(e.vira, -1, 1) * .16 - this.esterco) * (1 - Math.exp(-dt * 12)); this.giro += this.v * dt / .342; this.guina += (Math.atan2(this.vx, this.v) * 1.25 - this.guina) * (1 - Math.exp(-dt * 11));
+    const lat = (5.4 + .078 * this.v) * FO.vira * C(e.vira, -1, 1); this.vx += (lat - this.vx) * (1 - Math.exp(-dt / (Math.abs(e.vira) > .02 ? .085 : .10))); const curva = F.curva(this.s) * l.b.curva; this.x += (this.vx - curva * Math.pow(this.v / 55, 1.2) * .62) * dt; this.s += this.v * dt; this.esterco += (C(e.vira, -1, 1) * .16 - this.esterco) * (1 - Math.exp(-dt * 12)); this.giro += this.v * dt / .342; this.guina += (Math.atan2(this.vx, this.v) * 1.25 - this.guina) * (1 - Math.exp(-dt * 11));
     // guarda-corpo: perdoa a vida, não perdoa a corrente
     const lim = hw - LARG / 2 - .05; if (Math.abs(this.x) > lim) { const sd = Math.sign(this.x), forte = this.raspa <= 0; this.x = sd * lim; if (this.vx * sd > 0) this.vx = -this.vx * .18; this.v -= Math.max(0, this.v - 24) * .55 * dt; this.raspa += dt; this.luz = Math.max(0, this.luz - .22 * dt); if (forte) this.ev('raspou', { lado: sd }); if (this.raspa > .12 && this.corrente) { this.corrente = 0; this.ev('perdeu', { por: 'grade' }); } this.raspando = sd; } else { this.raspa = Math.max(0, this.raspa - dt * 4); this.raspando = 0; }
     // luz da cidade

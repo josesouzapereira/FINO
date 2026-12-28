@@ -48,7 +48,7 @@ F.Tela = class {
 
   // só mexe no texto quando o valor muda
   pinta(k, v, f) { if (this.cache[k] !== v) { this.cache[k] = v; f(v); } }
-  mostra(...ids) { this.rad = ids.includes('radio'); for (const i of ['hud', 'abertura', 'garagem', 'fim', 'pausa', 'radio']) $(i).hidden = !ids.includes(i); }
+  mostra(...ids) { if (F.jogo && F.jogo.som) F.jogo.som.pisa = 0; this.acel = 0; this.rad = ids.includes('radio'); for (const i of ['hud', 'abertura', 'garagem', 'fim', 'pausa', 'radio']) $(i).hidden = !ids.includes(i); }
   cores(a, b) { this.pinta('cor', a + b, () => { document.documentElement.style.setProperty('--a', a); document.documentElement.style.setProperty('--b', b); }); }
   hud(R, ms) {
     if (this.falta && R.tempo > 1.5) this.anuncia();

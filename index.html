@@ -150,6 +150,41 @@ button.noar::after{content:"";position:absolute;right:calc(var(--u)*2.6);top:50%
 #garagem #opcoes.carro button{flex:none;max-width:none;width:calc(var(--u)*31);height:calc(var(--u)*21);flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:calc(var(--u)*1.8)}
 #opcoes.carro svg{width:100%;height:auto;fill:none;stroke:#fff;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;overflow:visible;margin-bottom:calc(var(--u)*1)}
 #opcoes.carro .usa svg{stroke-width:7;filter:drop-shadow(0 0 3px var(--a)) drop-shadow(0 0 9px var(--a))}
+/* oficina: lista que rola, material, desempenho e réguas */
+#garagem:not(.patio) .sub{top:calc(var(--mt) + var(--u)*17);bottom:calc(var(--mb) + var(--u)*34);width:calc(var(--u)*52);overflow:hidden;touch-action:none;pointer-events:auto;display:block}
+#garagem:not(.patio) .sub.tem2{-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
+#garagem:not(.patio) .sub.tem1{-webkit-mask-image:linear-gradient(transparent,#000 18%);mask-image:linear-gradient(transparent,#000 18%)}
+#garagem:not(.patio) .sub.tem1.tem2{-webkit-mask-image:linear-gradient(transparent,#000 18% 78%,transparent);mask-image:linear-gradient(transparent,#000 18% 78%,transparent)}
+.sub .col{display:flex;flex-direction:column;align-items:flex-start}
+#garagem .sub .col button{min-height:max(calc(var(--u)*9.4),34px);white-space:nowrap}
+.sub .mexido::after,#opcoes .mexido span::after{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;margin-left:.45em;vertical-align:.18em;background:#fff;box-shadow:0 0 6px 1px var(--a)}
+#garagem:not(.patio) .pe{left:0;right:0}
+#garagem:not(.patio) #ficha,#garagem:not(.patio) #regua{margin-left:calc(var(--ml) + var(--u)*6);margin-right:calc(var(--mr) + var(--u)*6)}
+#garagem:not(.patio) #rolo{overflow:hidden;pointer-events:auto;touch-action:none;padding:0 calc(var(--mr) + var(--u)*5) 0 calc(var(--ml) + var(--u)*5)}
+#opcoes.fitao{width:max-content;gap:calc(var(--u)*1.6)}
+#garagem #opcoes.fitao button{flex:none;max-width:none;min-width:calc(var(--u)*15);padding-left:calc(var(--u)*2.4);padding-right:calc(var(--u)*2.4)}
+#garagem #opcoes.fitao.cores button{min-width:0;width:max(calc(var(--u)*11),44px);padding:0}
+#garagem #opcoes.fitao.minis button{width:calc(var(--u)*24);min-width:0;height:calc(var(--u)*25);flex-direction:column;align-items:center;justify-content:flex-end;font-size:calc(var(--u)*4.3);padding:0 0 calc(var(--u)*1.8);gap:calc(var(--u)*1)}
+.mini{width:calc(var(--u)*17);height:calc(var(--u)*17);background-repeat:no-repeat;opacity:.86}.mini.vazio{border-radius:50%;border:1.5px dashed rgba(255,255,255,.4);width:calc(var(--u)*13);height:calc(var(--u)*13);margin-bottom:calc(var(--u)*2)}.usa .mini{opacity:1;filter:drop-shadow(0 0 5px var(--a))}
+#garagem #opcoes.fitao.camadas button{min-width:0;width:max(calc(var(--u)*13),46px);height:max(calc(var(--u)*13),46px);padding:0 0 4px;align-items:center;font-size:calc(var(--u)*9)}#opcoes.camadas canvas{width:74%;height:auto}
+#mat{position:absolute;right:calc(var(--mr) + var(--u)*4);top:calc(var(--mt) + var(--u)*18);display:flex;flex-direction:column;align-items:flex-end;text-shadow:0 0 4px #000,0 0 10px #000}
+.amostras{display:grid;grid-template-columns:repeat(3,max(calc(var(--u)*11),42px));pointer-events:auto}.amostras button{height:max(calc(var(--u)*11),42px);display:grid;place-items:center;padding:0}
+.amostras s{width:64%;aspect-ratio:1;border-radius:50%;border:1.5px solid rgba(255,255,255,.5);box-shadow:0 0 6px #000}.amostras .usa s{border:2.5px solid #fff;box-shadow:0 0 6px 1px var(--a),0 0 16px 3px var(--a)}
+.nomemat{font-size:calc(var(--u)*5);margin-top:calc(var(--u)*1);padding-right:calc(var(--u)*1.5)}
+.abas{display:flex;gap:calc(var(--u)*2)}#garagem .abas button{font-size:calc(var(--u)*5.2);min-height:38px;padding:0 calc(var(--u)*1.5)}
+.ferr{display:grid;grid-template-columns:1fr 1fr;column-gap:calc(var(--u)*2);pointer-events:auto}#garagem .ferr button{font-size:calc(var(--u)*5.2);min-height:max(calc(var(--u)*9.4),36px);padding:0 calc(var(--u)*1);text-align:right}
+#barras{position:absolute;right:calc(var(--mr) + var(--u)*5);top:calc(var(--mt) + var(--u)*20);width:calc(var(--u)*44);display:flex;flex-direction:column;gap:calc(var(--u)*2.4);font-size:calc(var(--u)*4.8);line-height:1;text-shadow:0 0 4px #000,0 0 10px #000}#barras[hidden]{display:none}
+#barras i{display:block;height:4px;margin-top:calc(var(--u)*1.2);border-radius:2px;background:linear-gradient(90deg,#fff var(--v),rgba(255,255,255,.22) var(--v));position:relative}#barras i::after{content:"";position:absolute;left:50%;top:-3px;width:1.5px;height:10px;background:rgba(255,255,255,.7)}#barras i.mais{filter:drop-shadow(0 0 5px var(--a))}#barras i.menos{opacity:.7}
+#garagem #barras .mold{margin-top:calc(var(--u)*2);min-height:44px;font-size:calc(var(--u)*5.4);touch-action:none}
+#garagem:not(.patio) #regua{margin-top:calc(var(--u)*1.5)}
+.regra{position:relative;pointer-events:auto;min-width:0;line-height:1}.regra .rot,.regra b{font-size:max(min(calc(var(--u)*4.3),calc(var(--w)*1.55)),12px);line-height:1;font-weight:400;text-shadow:0 0 4px #000,0 0 8px #000}.regra b{float:right;opacity:.75}.regra .fita{height:max(calc(var(--u)*9),32px);clear:both}.regra .fita::before{top:calc(50% - 3px)}.regra .fita i{top:calc(50% - 11px);width:22px;height:22px;margin-left:-11px}
+#regua.tres{display:grid;grid-template-columns:repeat(3,1fr);gap:0 calc(var(--u)*6);max-width:calc(var(--u)*170)}#regua.tres.quatro{grid-template-columns:repeat(4,1fr);max-width:none}#regua.tres .mold{align-self:center;justify-self:start;min-height:40px;font-size:calc(var(--u)*5);padding:0 calc(var(--u)*4)}
+#regua.muitas{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--u)*1.5) calc(var(--u)*7)}
+#regua.formas{display:block;overflow:hidden;touch-action:none;pointer-events:auto;margin-left:0!important;margin-right:0!important;padding:0 calc(var(--u)*5)}#regua.formas .col{display:flex;width:max-content;gap:calc(var(--u)*.6)}#garagem #regua.formas button{width:max(calc(var(--u)*13),46px);height:max(calc(var(--u)*13),46px);padding:0;display:grid;place-items:center;opacity:.72}#regua.formas canvas{width:76%;height:auto}#garagem #regua.formas .usa{opacity:1;filter:drop-shadow(0 0 5px var(--a)) drop-shadow(0 0 2px var(--a))}
+#regua.lados{display:flex;flex-wrap:nowrap;gap:calc(var(--u)*3)}#garagem #regua.lados button{font-size:calc(var(--u)*5.4);min-height:44px;padding:0 calc(var(--u)*1.5);white-space:nowrap}
+#regua[hidden]{display:none!important}
+#garagem.ajusta #nomep{font-size:calc(var(--u)*6.4)}#garagem.ajusta #comop{font-size:max(calc(var(--u)*4.4),12px);margin-top:calc(var(--u)*.6)}
+.regra .rot{white-space:nowrap}
 #garagem .sub{position:absolute;left:calc(var(--ml) + var(--u)*3);top:calc(var(--mt) + var(--u)*18);display:flex;flex-direction:column;align-items:flex-start}
 #garagem .sub button{min-height:min(44px,calc(var(--u)*8.7));padding:0 calc(var(--u)*2.4);font-size:calc(var(--u)*5.8);line-height:1;text-align:left}
 #nomep,#comop{text-shadow:0 0 4px #000,0 0 10px #000,0 0 16px #000}#nomep.aceso{text-shadow:0 0 .05em #fff,0 0 .28em var(--a),0 0 .8em var(--a),0 0 .3em #000}
@@ -231,7 +266,7 @@ button.noar::after{content:"";position:absolute;right:calc(var(--u)*2.6);top:50%
 
   <div id="garagem" class="cam" hidden>
     <div class="topo"><button class="liso" id="bvolta">Voltar</button><div class="cat" id="cat" role="tablist"></div><button class="mold" id="bvai">Dirigir</button></div>
-    <div class="sub" id="sub"></div><div id="chaves"></div>
+    <div class="sub" id="sub"></div><div id="chaves"></div><div id="mat"></div><div id="barras" hidden></div>
     <div class="pe"><div id="ficha"><div id="nomep"></div><div id="comop"></div></div><div id="regua" hidden></div><div id="rolo"><div id="opcoes"></div></div></div>
   </div>
 
@@ -262,7 +297,7 @@ button.noar::after{content:"";position:absolute;right:calc(var(--u)*2.6);top:50%
 window.FINO = window.FINO || {};
 { const p = document.getElementById('palco').style, w = innerWidth, h = innerHeight, t = [...document.querySelectorAll('#carga path')]; let n = 0;
   if (h > w && ('ontouchstart' in window || matchMedia('(pointer:coarse)').matches)) { p.width = h + 'px'; p.height = w + 'px'; p.transform = `translate(${w}px,0) rotate(90deg)`; p.setProperty('--u', w / 100 + 'px'); } else p.setProperty('--u', h / 100 + 'px');
-  FINO.acende = f => t.forEach((q, i) => q.classList.toggle('on', i < Math.round(f * t.length))); FINO.chegou = () => FINO.acende(++n / 25 * .5); }
+  FINO.acende = f => t.forEach((q, i) => q.classList.toggle('on', i < Math.round(f * t.length))); FINO.chegou = () => FINO.acende(++n / 36 * .5); }
 </script>
 <script src="js/gl.js" onload="FINO.chegou()"></script>
 <script src="js/pecas.js" onload="FINO.chegou()"></script>
@@ -273,6 +308,15 @@ window.FINO = window.FINO || {};
 <script src="js/fita.js" onload="FINO.chegou()"></script>
 <script src="js/pecas2.js" onload="FINO.chegou()"></script>
 <script src="js/carros.js" onload="FINO.chegou()"></script>
+<script src="js/encaixe.js" onload="FINO.chegou()"></script>
+<script src="js/funilaria.js" onload="FINO.chegou()"></script>
+<script src="js/pele.js" onload="FINO.chegou()"></script>
+<script src="js/lataria.js" onload="FINO.chegou()"></script>
+<script src="js/desenhos.js" onload="FINO.chegou()"></script>
+<script src="js/motores.js" onload="FINO.chegou()"></script>
+<script src="js/detalhes.js" onload="FINO.chegou()"></script>
+<script src="js/vinil.js" onload="FINO.chegou()"></script>
+<script src="js/aros.js" onload="FINO.chegou()"></script>
 <script src="js/interiores.js" onload="FINO.chegou()"></script>
 <script src="js/frota.js" onload="FINO.chegou()"></script>
 <script src="js/adesivos.js" onload="FINO.chegou()"></script>
@@ -281,6 +325,7 @@ window.FINO = window.FINO || {};
 <script src="js/pintor.js" onload="FINO.chegou()"></script>
 <script src="js/regras.js" onload="FINO.chegou()"></script>
 <script src="js/garagem.js" onload="FINO.chegou()"></script>
+<script src="js/oficina.js" onload="FINO.chegou()"></script>
 <script src="js/faixas.js" onload="FINO.chegou()"></script>
 <script src="js/radio.js" onload="FINO.chegou()"></script>
 <script src="js/som.js" onload="FINO.chegou()"></script>
@@ -289,5 +334,6 @@ window.FINO = window.FINO || {};
 <script src="js/vida.js" onload="FINO.chegou()"></script>
 <script src="js/tela.js" onload="FINO.chegou()"></script>
 <script src="js/jogo.js" onload="FINO.chegou()"></script>
+<script src="js/bancada.js" onload="FINO.chegou()"></script>
 </body>
 </html>

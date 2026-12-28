@@ -10,7 +10,14 @@ F.Vida = class {
   // o tempo por trecho: 620 m de cada vez, o primeiro sempre com a chuva da casa
   tempoDe(s) { const n = Math.floor((s - this.J.R.ini) / 620); if (n < 1) return 1; const r = F.sorte(this.sorte * 131 + n * 7717)(); return r < .28 ? .32 : r < .52 ? 1.5 : r < .76 ? 0 : 1; }
 
+  // purga do nitro: um sopro branco quando o turbo abre; na garagem, de tempo em tempo, só para mostrar
+  purgando(dt) {
+    const J = this.J, R = J.R, n = J.visual && J.visual.nitro, gar = J.estado === 'garagem'; if (n !== this.pgTipo) { this.pgTipo = n; this.pgt = .25; } this.pgt = (this.pgt || 0) - dt;
+    if (n && (gar ? J.ultCat === 'nitro' && this.pgt < 0 : J.estado === 'corrida' && R.turbo > .30 && (this.pgAnt || 0) <= .30)) { this.purga = { t: 0, tipo: n }; this.pgt = 2.6; if (J.som.purga) J.som.purga(gar ? .6 : 1); } this.pgAnt = R.turbo; if (this.purga && (this.purga.t += dt) > 1.75) this.purga = null;
+  }
+  bicos(K, tipo) { const E = F.encaixe(K.id), h = K.larg / 2, c = [.40, E.yp + .02, E.zcw + .12, .30, 1, -.18], l = [h - .03, .60, K.frente[1] - .58, .95, .55, -.20], t = [.36, .50, -K.comp / 2 + .02, .22, .95, -.55]; return (tipo === 'capo' ? [c] : tipo === 'lados' ? [l] : tipo === 'tras' ? [t] : [c, l]).flatMap(q => [q, [-q[0], q[1], q[2], -q[3], q[4], q[5]]]); }
   passo(dt, d) {
+    this.purgando(dt);
     const J = this.J, R = J.R, est = J.estado, corr = est === 'corrida' || est === 'indo', b = R.lug.b, c = J.pintor.cidade, tun = b.tunel && R.s > R.lug.ini && R.s < R.lug.fim - 100, S = J.som;
     // clima
     const alvo = corr ? this.tempoDe(R.s) : est === 'abertura' ? 1 : this.alvo ?? 1; this.alvo = alvo; this.chuva = mole(this.chuva, alvo, d, .50); this.neblina = mole(this.neblina, tun ? 1.15 : alvo < .1 ? 1.85 : alvo < .5 ? 1.35 : alvo > 1.2 ? 1.4 : 1, d, .40); this.vento = mole(this.vento, alvo > 1.2 ? 1 : .22, d, .5); this.molha = mole(this.molha, alvo > .2 ? 1 : .60, d, alvo > .2 ? .5 : .07); c.molha = this.molha;
@@ -69,6 +76,7 @@ F.Vida = class {
     for (const q of this.cotas) { // a medida, desenhada no vão como cota de projeto
       const k = Math.min(1, q.t * 16), s = Math.min(1, (.75 - q.t) * 4), x0 = R.x + q.lado * F.LARG / 2, x1 = x0 + q.lado * q.cm / 100 * k, y = .98, d = R.s - .35, T = .9 * s + 50, W = 2.4; E.fios.push([x0, y, d, x1, y, d, W, T], [x0, y - .17, d, x0, y + .17, d, W, T], [x1, y - .17, d, x1, y + .17, d, W, T], [x1, y + .17, d, x1 + q.lado * .42 * k, y + .60 * k, d, W * .8, T], [x1 + q.lado * .42 * k, y + .60 * k, d, x1 + q.lado * (.42 + .5 * k), y + .60 * k, d, W * .8, T]); }
     if (this.cacos.length) m.caco = this.cacos.map(k => [k.x, k.y, k.s, k.g, k.e[0], k.e[1], k.e[2], k.cor, 0]);
+    if (this.purga && J.K) { const { t, tipo } = this.purga, q = this.bicos(J.K, tipo), co = Math.cos(gar ? 0 : R.guina), si = Math.sin(gar ? 0 : R.guina), N = q.length > 2 ? 9 : 13, L = 1; for (const [x, y, z, dx, dy, dz] of q) for (let i = 0; i < N; i++) { const a = t - i / N * .72; if (a < 0 || a > L) continue; const p = 1 - Math.exp(-a * 3.4), X = x + dx * p * 1.35 + Math.sin(i * 5.1) * .16 * a, Y = y + dy * p * 1.35 + .20 * a, Z = z + dz * p * 1.35 - (gar ? 0 : a * a * 6.5), f = Math.pow(1 - a / L, 1.5) * Math.min(1, a * 16) * 1.25; E.nuvens.push([R.x + X * co + Z * si, Y + (gar ? J.ergue || 0 : 0), R.s - X * si + Z * co, .06 + .62 * p, .60 * f, .64 * f, .74 * f, i * .37 + x]); } }
     if (this.vapor > .02) { const am = this.amassa, co = Math.cos(R.guina), si = Math.sin(R.guina), px = R.x + (am.x * .3) * co + (J.K.comp / 2 - .5) * si, ps = R.s - (am.x * .3) * si + (J.K.comp / 2 - .5) * co; for (let i = 0; i < 9; i++) { const t = (J.t * .32 + i / 9) % 1, f = Math.sin(t * Math.PI) * .20 * this.vapor; E.nuvens.push([px + Math.sin(i * 7 + t * 4) * .25 + t * .5, .8 + t * 2.4, ps + Math.cos(i * 5) * .2, .28 + t * .95, .55 * f, .50 * f, .52 * f, i * .37]); } }
     if ((est === 'abertura' || (viv && R.v < 9)) && J.K) { const e = J.K.esc; for (let i = 0; i < 6; i++) { const t = (J.t * .55 + i / 6) % 1, f = Math.sin(t * Math.PI) * .10; for (const l of Math.abs(e[0]) < .03 ? [0] : [-1, 1]) E.nuvens.push([R.x + l * e[0] + Math.sin(i * 3 + t * 3) * .05, e[1] + .05 + t * .35, R.s + e[2] - .1 - t * .8, .10 + t * .34, .60 * f, .36 * f, .44 * f, i * .31 + l * .2]); } }
     // a foto: enquanto um carro passa colado, guarda o quadro; se o fino for o melhor, ele fica

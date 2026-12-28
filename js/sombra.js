@@ -530,10 +530,10 @@ void main(){
 
 // ------------------------------------------------------------------ carro do jogador
 const VCARRO = VCAB + FITA + `out vec3 vLe; out vec3 vLd;
-layout(location=0) in vec3 aP; layout(location=1) in vec2 aN; layout(location=7) in float aM; out float vM; uniform vec4 uMalha; uniform mat4 uM; uniform vec4 uRoda; uniform vec4 uTipo; // giro, espelha, -, -
+layout(location=0) in vec3 aP; layout(location=1) in vec2 aN; layout(location=7) in float aM; layout(location=6) in float aO; out float vM; out float vO; uniform vec4 uMalha; uniform mat4 uM; uniform vec4 uRoda; uniform vec4 uTipo; // giro, espelha, -, -
 out vec3 vL; out vec3 vN; out vec3 vNL; out vec3 vW; out float vAm; uniform vec4 uAmassa; // batida: x, z, força, sorteio
 void main(){
-  vec3 p = aP * uMalha.w + uMalha.xyz, n = octa(aN); vM = aM; vAm = 0.;
+  vec3 p = aP * uMalha.w + uMalha.xyz, n = octa(aN); vM = aM; vO = aO; vAm = 0.;
   if (uRoda.w > .5) { float c = cos(uRoda.x), s = sin(uRoda.x); p.yz = vec2(p.y * c - p.z * s, p.y * s + p.z * c); n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c); p.x *= uRoda.y; n.x *= uRoda.y; }
   if (uTipo.x > 5.5 && uTipo.x < 6.5) { // quem dirige: a cabeça acompanha o carro ao lado, o ombro acompanha a curva
     vec3 e = vec3(-.355, .955, -.395); float al = p.y > .93 ? uTipo.y * smoothstep(.93, .985, p.y) : 0., c = cos(al), s = sin(al); vec2 q = p.xz - e.xz; p.xz = e.xz + vec2(q.x * c + q.y * s, -q.x * s + q.y * c); n.xz = vec2(n.x * c + n.z * s, -n.x * s + n.z * c); p.x += uTipo.z * .22 * smoothstep(.45, 1., p.y); p.y += uTipo.z * (p.x + .355) * .35 * step(p.y, .93); }
@@ -574,16 +574,27 @@ void prepara(){ vec4 f0 = faixa(vW.z, 0.); L = f0.x; hw = f0.y; tun = faixa(vW.z
 `;
 // uma carroceria por programa: a pele de cada carro entra aqui
 S.corpo = k => [VCARRO, CAB + AMBIENTE + LATARIA + `#define FAROL facho.rgb
-` + FINO.PELE + (k === 'frota' ? FINO.PELE_FROTA : FINO.CARROS[k].pele) + `
+` + FINO.PELE + (k === 'frota' ? FINO.PELE_FROTA : k === 'peca' ? FINO.PELE_PECA : FINO.CARROS[k].pele) + `
 uniform vec3 uPinta; uniform vec3 uPinta2; uniform vec4 uAcab; ${k === 'frota' ? 'uniform mat4 uM;' : ''} // flocos, aspereza, pérola, cromo
 uniform vec4 uPasse; // 0 chapa, 1 vidro | espelhos quebrados (esq, dir) | lente
 uniform vec4 uVidro; // cor e escuro do vidro
 uniform vec4 uPisca; uniform vec4 uRaspa; uniform vec4 uTras; uniform vec4 uTroca; uniform vec3 uAntes; uniform vec4 uLente; uniform vec4 uAdes; // tem adesivo, comprimento do carro, volume, - 
 uniform vec3 uAdA; uniform vec3 uAdB; uniform sampler2D tPlaca; uniform sampler2D tAdes;
+uniform vec4 uAcab2; uniform vec3 uCorB; uniform sampler2D tVinil; uniform float uZona[10]; uniform vec4 uZoG[4]; // acabamento de oficina, segunda cor, vinil em camadas, material de cada parte da lataria
+// que parte da lataria é esta: capô, teto, tampa, portas, para-lamas, frente, traseira; por baixo delas, o corte em duas cores
+int parte(vec3 p, vec3 nl, float ax){ float c = 0.; float fi = uZoG[3].x; if (uZona[8] > .5 && p.y > fi - .012) c = uZona[8]; if (uZona[7] > .5 && p.y < uZoG[3].z) c = uZona[7]; if (uZona[9] > .5 && p.x < 0.) c = uZona[9]; vec4 A = uZoG[0], B = uZoG[1], D = uZoG[2]; float q = 0.;
+  if (nl.y > .30 && p.z > A.x + .02 && p.z < A.y && ax < mix(A.z, A.w, clamp((p.z - D.w) / max(A.y - .05 - D.w, .01), 0., 1.)) && p.y < fi + .10) q = uZona[0];
+  else if (nl.y > .42 && p.y > fi + .16 && p.z < B.x + .10 && p.z > B.y - .10) q = uZona[1];
+  else if (nl.y > .30 && p.z < B.z - .04 && p.z > B.w && p.y > uZoG[3].y - .16 && ax < uZoG[3].w) q = uZona[2];
+  else if (p.z > D.z) q = uZona[5]; else if (p.z < B.w + .02) q = uZona[6];
+  else if (abs(nl.x) > .5 && p.y < fi) q = p.z < D.x && p.z > D.y ? uZona[3] : uZona[4];
+  return int((q > .5 ? q : c) + .5); }
 vec4 adesivo(vec3 p, vec3 nl){ // duas laterais e o topo, numa folha só
   float u = p.z / 5.4 + .5; vec2 q; vec2 g; if (abs(nl.x) > .55) { q = vec2(p.x > 0. ? u : 1. - u, (p.y / 1.35) * .28 + (p.x > 0. ? .72 : .44)); } else q = vec2(u, (.5 - p.x / 2.1) * .44); vec4 t = texture(tAdes, q); return t; }
+vec3 gDx, gDy; // passo do pixel na lataria: sem isso a emenda entre a lateral e o topo pontilha
+vec4 vinil(vec3 p, vec3 nl){ float u = p.z / 5.4 + .5; if (abs(nl.x) > .55) { float l = p.x > 0. ? 1. : -1.; return textureGrad(tVinil, vec2(l > 0. ? u : 1. - u, clamp(p.y / 1.35, .003, .997) * .28 + (l > 0. ? .72 : .44)), vec2(l * gDx.z / 5.4, gDx.y * .2074), vec2(l * gDy.z / 5.4, gDy.y * .2074)); } return textureGrad(tVinil, vec2(u, (.5 - p.x / 2.1) * .44), vec2(gDx.z / 5.4, -gDx.x * .2095), vec2(gDy.z / 5.4, -gDy.x * .2095)); }
 void main(){
-  vec3 n = normalize(vN), nl = normalize(vNL), p = vL, dp = fwidth(vL); float ax = abs(p.x); gW = min(max(dp.x, max(dp.y, dp.z)) * .8, .05) + .0012; prepara();
+  vec3 n = normalize(vN), nl = normalize(vNL), p = vL; gDx = dFdx(vL); gDy = dFdy(vL); vec3 dp = abs(gDx) + abs(gDy); float ax = abs(p.x); gW = min(max(dp.x, max(dp.y, dp.z)) * .8, .05) + .0012; prepara();
   gLan = uLuz.x; gFre = uLuz.y; gFar = uLuz.z; gPis = uPisca.xy; cor = uPinta; em = vec3(0.); rug = .02; f0r = .045; junta = fosco = cromo = placa_ = 0.; gPl = vec2(0.); gBri = 0.; gPc = 1.;
   bool verso = !gl_FrontFacing && uTipo.y > .5; if (!verso) pele(p, nl, ax);${k === 'frota' ? ' if (gTem > .5) n = normalize(mat3(uM) * gNor);' : ''}
   if (vAm > .001) { vec3 fc = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(fc, V) > 0.) fc = -fc; n = normalize(mix(n, fc, min(vAm * 1.1, .92))); }
@@ -611,10 +622,33 @@ void main(){
   float vid = cob(gV); vec3 pintura = cor; bool pintado = gPint < 0. ? cor == uPinta && cromo < .5 : gPint > .02; vec3 cru = cor; float rug0 = rug, f00 = f0r; float metal = 0., largo = 1.;
   if (pintado) {
     if (uTroca.x > .5) { float bo = uTroca.y + .05 * sin(p.y * 9. + p.x * 5.), lado_ = smoothstep(bo - .02, bo + .02, p.z); cor = mix(cor, uAntes, 1. - lado_); em += (uPinta * .8 + .25) * exp(-q2((p.z - bo) / .035)) * 1.6; }
-    float nv = clamp(-dot(V, n), 0., 1.); cor = mix(cor, uPinta2, uAcab.z * smoothstep(.15, .95, 1. - nv)); rug = mix(rug, uAcab.y, step(.001, uAcab.y)); f0r = mix(f0r, .028, step(.1, uAcab.y));
+    int pz_ = ${k === 'peca' ? '0' : 'parte(p, nl, ax)'}; vec3 tinta = pz_ == 1 ? uCorB : uPinta; if (pz_ == 1) cor = uCorB; float nv = clamp(-dot(V, n), 0., 1.); cor = mix(cor, uPinta2, uAcab.z * smoothstep(.15, .95, 1. - nv)); rug = mix(rug, uAcab.y, step(.001, uAcab.y)); f0r = mix(f0r, .028, step(.1, uAcab.y));
     vec4 ad = uAdes.x > .5 ? adesivo(p, nl) : vec4(0.); if (uAdes.z > .5 && abs(nl.x) > .5 && p.y > .24 && p.y < .74 && abs(p.z) < uAdes.y * .5 - .15) { float k = p.z / .055, id = floor(k), m = step(abs(fract(k) - .5), .30), h = .5 + .5 * sin(id * 1.7 + cam.w * 9.) * sin(id * .63 - cam.w * 5.3); ad.r = m * step((p.y - .26) / .46, .06 + (.10 + .84 * mundo.w) * h); ad.g = ad.r * step(.62, (p.y - .26) / .46); }
     float ca = clamp(ad.r + ad.g, 0., 1.) * (1. - vid); if (ca > .003) { vec3 k = mix(uAdA, uAdB, ad.g / max(ad.r + ad.g, .001)); cor = mix(cor, k * .72, ca); em += k * ca * (.012 + .42 * L * L * (1. - extra.z) + .045 * extra.z); } // película refletiva: acende junto com a cidade
     vec3 fl = texture(tRuido, p.xz * 31. + p.y * 17.).rgb; cor *= 1. + uAcab.x * (fl.b - .45) * 1.6; metal = uAcab.x * .22; largo = 1. + uAcab.x * 2.2; if (uAcab.w > .01) { metal = uAcab.w; f0r = .55; largo = 0.; rug = .0; cor = mix(cor, uPinta * .5 + .45, .75); }
+    if (uAcab2.x > .5) { int ta = int(uAcab2.x + .5); vec3 an = abs(nl), ru = texture(tRuido, p.xz * .55 + p.y * vec2(.31, .47)).rgb, r2 = texture(tRuido, p.zy * vec2(1.7, 1.9) + p.x * .8).rgb; vec2 pl = plano(p, an); float ko = uAcab2.y;
+      if (ta == 1) { cor = tinta * mix(.35, 1.9, pow(nv, 1.4)) * (.9 + .25 * fl.b); metal = .62; f0r = .42; rug = .05; largo = 1.6; }
+      else if (ta == 2) { rug = .30; f0r = .055; largo = .7; }
+      else if (ta == 3) { float s = texture(tRuido, vec2(pl.x * .35, pl.y * 19.)).g; cor = mix(cor, vec3(.36), .45) * (.78 + .44 * s); metal = .85; f0r = .42; rug = .20 + .14 * s; largo = .6; }
+      else if (ta == 4) { float k = smoothstep(.50, .60, ru.r * .62 + r2.g * .30 + .13 * (1. - smoothstep(.2, .75, p.y))); vec3 f = mix(vec3(.17, .052, .016), vec3(.05, .022, .012), r2.b); cor = mix(cor * (.55 + .3 * r2.r), f, k); rug = mix(.42, .85, k); f0r = mix(.035, .012, k); metal = 0.; largo = .4; }
+      else if (ta == 5) { tramado(p, an); cor = cor * .50 + cor * tinta * 12.; metal = 0.; largo = 1.; }
+      else if (ta == 6) { vec2 q = pl * 34.; float h = hu(ivec3(ivec2(floor(q + texture(tRuido, q * .021).rg * 3.4)) + 300, 7)), k = 1. - smoothstep(.006, .02, gW); cor = vec3(mix(.016, .006 + .040 * h * h, k)) * (vec3(.45) + tinta * 11.); rug = .05; f0r = .045 + .06 * h * k; metal = 0.; largo = 1.; }
+      else if (ta == 7) { float br = 0., gr = 0.; for (int k = 0; k < 2; k++) { float es = k == 0 ? 190. : 84., pe_ = k == 0 ? 1. - smoothstep(.0025, .0060, gW) : smoothstep(.0025, .0060, gW) * (1. - smoothstep(.011, .026, gW)) * .8; if (pe_ < .01) continue; vec2 c = pl * es; ivec2 i = ivec2(floor(c)) + 4096; float h1 = hu(ivec3(i, 11 + k)), h2 = hu(ivec3(i, 21 + k)); br += pe_ * pow(.5 + .5 * cos(6.2832 * (h1 * 9. + nv * (2. + 6. * h2) + V.x * 2.6 * h1 + V.y * 1.9 * h2)), 22.) * (1. - smoothstep(.22, .5, length(fract(c) - .5))); gr += pe_ * h2; } cor = tinta * (.70 + .45 * gr); em += (tinta * 2.4 + .22) * br * (.35 + .9 * L); metal = .3; largo = 2.2; }
+      else if (ta == 8) { float f = nv * 2.2 + p.z * .35 + p.y * .9 + (ru.r - .5) * .55; cor = mix(vec3(.30), .5 + .5 * cos(6.2832 * (f + vec3(0., .33, .67))), .85) * (.72 + .22 * cos(6.2832 * (f * 2.6 + r2.g * .5))); metal = .75; f0r = .5; rug = .08; largo = .5; }
+      else if (ta == 9) { cor = mix(uCorB, tinta, smoothstep(-ko * .30, ko * .30, p.z)); }
+      else if (ta == 10) { cor = mix(uCorB, tinta, smoothstep(.30, .92, p.y)); }
+      else if (ta == 11) { vec2 q = pl * .42, w_ = texture(tRuido, q * .37).rg - .5; float a_ = texture(tRuido, q * .30 + w_ * .30).r, b_ = texture(tRuido, q * .62 + w_ * .55 + .37).g, c_ = texture(tRuido, q * .22 + w_ * .2 + .6).b; cor = mix(cor, uCorB, clamp((1. - smoothstep(.0, .075, abs(fract(a_ * 3.1 + b_ * .35) - .5))) * .95 + (1. - smoothstep(0., .05, abs(fract(b_ * 2.3 + .2) - .5))) * .5 + smoothstep(.46, .74, c_) * .40, 0., 1.)); }
+      else if (ta == 12) { float m = texture(tRuido, pl * .23 + 3.).r + .4 * texture(tRuido, pl * .61).g; cor = m > .82 ? tinta * .32 : m > .66 ? uCorB : m > .54 ? tinta * .62 : tinta; rug = .5; f0r = .03; largo = .6; }
+      else if (ta == 13) { float c = floor(p.z * 17. + (an.y > .6 ? p.x * 17. : 0.)), h = hu(ivec3(int(c) + 200, 3, 9)), y = uZoG[3].x - .05 - h * h * .46, w = abs(fract(p.z * 17.) - .5); cor = mix(cor, uCorB, max(step(y, p.y) * step(w, .26 + .24 * smoothstep(.0, .10, p.y - y)), step(uZoG[3].x - .07 - .04 * h, p.y))); }
+      else if (ta == 14) { metal = 1.; f0r = .5; rug = .02; largo = 0.; cor = tinta * 1.5 + .10; }
+      else if (ta == 15) { rug = .34; f0r = .09; metal = .35; largo = 1.4; cor *= 1. + .5 * (1. - nv); }
+      else if (ta == 16) { vec2 q = pl * 13. + texture(tRuido, pl * .7).rg * 1.2, i = floor(q), f = fract(q); float d1 = 9., d2 = 9.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)); ivec2 c = ivec2(i + g) + 400; vec2 o_ = vec2(hu(ivec3(c, 1)), hu(ivec3(c, 2))); float d = length(g + o_ - f); if (d < d1) { d2 = d1; d1 = d; } else d2 = min(d2, d); } cor = mix(uCorB, cor, smoothstep(.03, .07 + gW * 9., d2 - d1)); rug = max(rug, .12); }
+      else if (ta == 17) { em += tinta * (.30 + .9 * L * L) * (.75 + .25 * mundo.w) * (1. - .6 * extra.z); }
+      else if (ta == 18) { float k = clamp((1. - smoothstep(.18, .80, p.y)) * .9 + (r2.r - .5) * .7 + .18 * ru.g, 0., 1.); cor = mix(cor, vec3(.115, .080, .050), k * .85); rug = mix(rug, .8, k); f0r = mix(f0r, .015, k); largo *= 1. - k; }
+      else if (ta == 19) { float k = smoothstep(.42, .66, ru.r * .6 + r2.g * .4 + .10 * nl.y); cor = mix(vec3(.42, .17, .07), vec3(.10, .34, .25), k); metal = .7 * (1. - k); f0r = mix(.34, .03, k); rug = mix(.24, .7, k); largo = .5; }
+      else { float s = step(.5, fract((p.z * .6 + p.y) * 9.)); rug = mix(rug, .45, s); f0r = mix(f0r, .03, s); cor *= mix(1., .82, s); } }
+    if (pz_ > 1) { metal = 0.; largo = 1.; if (pz_ == 2) { cor = vec3(.007); rug = .03; f0r = .05; } else if (pz_ == 3) { cor = vec3(.013); rug = .55; f0r = .03; largo = .4; } else if (pz_ == 4) tramado(p, abs(nl)); else if (pz_ == 5) { vec2 q = plano(p, abs(nl)) * 34.; float h = hu(ivec3(ivec2(floor(q + texture(tRuido, q * .021).rg * 3.4)) + 300, 7)); cor = vec3(.006 + .040 * h * h); rug = .05; f0r = .05 + .05 * h; } else if (pz_ == 6) { cor = vec3(.55, .56, .60); metal = 1.; f0r = .5; rug = .03; largo = 0.; } else { cor = vec3(.155, .160, .168); rug = .62; f0r = .03; } }
+    if (uAdes.w > .5) { vec4 vn = vinil(p, nl); vn.a *= 1. - vid; if (vn.a > .004) { vec3 k = vn.rgb / max(vn.a, .001); cor = mix(cor, k * .80, vn.a); metal *= 1. - vn.a * .85; rug = mix(rug, uAcab2.w, vn.a); f0r = mix(f0r, .045, vn.a); largo = mix(largo, 1., vn.a); em += k * vn.a * (.010 + .22 * L * L * (1. - extra.z) + .030 * extra.z); } }
     if (gPint >= 0.) { cor = mix(cru, cor, gPint); rug = mix(rug0, rug, gPint); f0r = mix(f00, f0r, gPint); metal *= gPint; largo = mix(1., largo, gPint); }
   }
   // raspou na grade: tinta arrancada em risco comprido, até aparecer o metal
@@ -624,19 +658,19 @@ void main(){
   float bor = (1. - smoothstep(.013, .015 + gW, gV)) * step(cromo, .5); cor = mix(cor, vec3(.006), bor); // borracha em volta do vidro
   float got = 0.; if (uLuz.w > .05 && junta < .5) { n = pingos(p, nl, n, gW, got); f0r = mix(f0r, max(f0r, .10), got); cor *= 1. - .35 * got; }
   vec3 c = lataria(cor, n, rug, f0r, metal, largo) + cheia(cor, n) * (1. - metal); c *= 1. - junta * .82; c *= 1. - fosco * .5; c *= smoothstep(-.1, .28, p.y); // ninguém enxerga debaixo do carro
-  c += vec3(1., .93, .84) * gBri * (.030 + cor * .5) * max(gLan, .35) * (placa_ > .5 ? 1. - gPc : 1.);
+${k === 'peca' ? '  c *= 1. - .94 * vO;\n' : ''}  c += vec3(1., .93, .84) * gBri * (.030 + cor * .5) * max(gLan, .35) * (placa_ > .5 ? 1. - gPc : 1.);
   o = vec4(c + em, 0.);
 }`.replace(/ESPELHO/g, 'uEspelho').replace(/uAmassa_/g, 'uTrinca').replace('uniform vec4 uPisca;', 'uniform vec4 uPisca; uniform vec4 uEspelho; uniform vec4 uTrinca;')];
 
 // peças que servem em qualquer carro
 S.partes = [VCARRO, CAB + AMBIENTE + LATARIA + `
-uniform vec3 uPinta; uniform vec4 uAcab; uniform vec3 uCor2; uniform vec3 uCor3; in float vM; // segunda cor: neon, fogo ou luz da peça
+uniform vec4 uPneu; uniform sampler2D tLetra; uniform vec3 uPinta; uniform vec4 uAcab; uniform vec3 uCor2; uniform vec3 uCor3; in float vM; // segunda cor: neon, fogo ou luz da peça
 void main(){
   vec3 n = normalize(vN), nl = normalize(vNL), p = vL; float ax = abs(p.x), tipo = uTipo.x; prepara(); vec3 cor = uPinta, em = vec3(0.); float rug = .05, f0r = .05, metal = 0., largo = 1.; if (dot(n, V) > 0. && tipo > 1.5 && tipo < 2.5) n = -n;
   if (tipo < 1.5) { metal = uAcab.x * .22; largo = 1. + uAcab.x * 2.; rug = max(rug, uAcab.y); if (uAcab.w > .01) { metal = uAcab.w; f0r = .55; cor = mix(cor, uPinta * .5 + .45, .75); largo = 0.; } } // aerofólio na cor do carro
   else if (tipo < 2.5) { rug = .20; n = normalize(n + (texture(tRuido, p.yz * 1.7).rgb - .5) * .16); metal = uTipo.y; f0r = mix(.05, .60, metal); float r = length(p.yz), fundo = max(1. - smoothstep(-.045, .02, p.x), step(.205, r) * (1. - smoothstep(.05, .100, p.x)) * uTipo.z); cor *= mix(1., .10, fundo); f0r *= mix(1., .10, fundo); rug = mix(rug, .5, fundo); em += uCor2 * (1. - fundo) * uTipo.w * (.35 + .65 * step(.6, fract(atan(p.y, p.z) * .7958))); float dis = step(r, .165) * step(p.x, -.052); em += vec3(1., .16, .02) * dis * smoothstep(.45, 1., uLuz.y) * .45; }
   else if (tipo < 3.5) { rug = .22; metal = .85; f0r = .50; float q = uTipo.y; em += uCor2 * (jog.z * .7 + uTipo.z) * (q > 1.5 ? smoothstep(1.02, 1.36, p.y) : smoothstep(.10, .0, p.z)); } // ponteira
-  else if (tipo < 4.5) { cor = vec3(.010); rug = .55; f0r = .03; float r = length(p.yz) / max(uTipo.y, .01); if (uTipo.y < .01) r = length(p.yz); cor *= 1. + .6 * step(.62, fract(atan(p.y, p.z) * 11.)) * step(.325, r); if (uTipo.z > .0 && p.x > .02) cor = mix(cor, uTipo.w > .5 ? vec3(.30, .012, .014) : vec3(.36), smoothstep(uTipo.z - .0025, uTipo.z, r) * (1. - smoothstep(uTipo.z + .011, uTipo.z + .0135, r))); } // pneu
+  else if (tipo < 4.5) { cor = vec3(.010); rug = .55; f0r = .03; float r = length(p.yz) / max(uTipo.y, .01); if (uTipo.y < .01) r = length(p.yz); cor *= 1. + .6 * step(.62, fract(atan(p.y, p.z) * 11.)) * step(.325, r); if (uTipo.z > .0 && p.x > .02) cor = mix(cor, uTipo.w > .5 ? vec3(.30, .012, .014) : vec3(.36), smoothstep(uTipo.z - .0025, uTipo.z, r) * (1. - smoothstep(uTipo.z + .011, uTipo.z + .0135, r))); if (uPneu.x > .5 && p.x * sign(uPneu.z) > .02) { float R = length(p.yz), r1 = abs(uPneu.z), u = (R - uPneu.y) / (r1 - uPneu.y), an = (atan(p.z, p.y) - uPneu.w) * sign(uPneu.z) * .47746; if (u > 0. && u < 1.) { if (uPneu.x < 2.5) cor = mix(cor, uPneu.x < 1.5 ? vec3(.44) : uCor2 * .8 + .03, texture(tLetra, vec2(fract(an), u)).r); else if (uPneu.x < 3.5) cor = vec3(.40); else cor = mix(cor, uPneu.x < 4.5 ? vec3(.36, .012, .014) : uCor2 * .8 + .03, step(.36, u) * step(u, .64)); } } } // pneu
   else if (tipo < 5.5) { cor = vec3(.026, .024, .028); rug = .7; f0r = .02; if (p.z > .40 && p.y > .60 && p.y < .90) { cor = vec3(.012); if (nl.z < -.2 && p.x < -.22 && p.x > -.50 && p.y > .765) { vec2 q = vec2(abs(p.x + .355) - .070, p.y - .822); float r = length(q); em += uCor2 * (exp(-q2((r - .036) * 190.)) * 1.6 + step(abs(q.x * .8 + q.y * .6), .0035) * step(r, .030) * 2.) + uCor2 * .06 * step(r, .042); } if (nl.z < -.2 && ax < .11 && p.y > .70 && p.y < .755) em += mix(uCor2, vec3(1., .55, .2), .5) * (.25 + .6 * step(.45, hu(ivec3(int(p.x * 90.), int(p.y * 60.), int(cam.w * 6.))))) * .8; } } // banco e painel
   else if (tipo < 6.5) { rug = .7; f0r = .03; cor = p.y > 1.075 ? vec3(.10, .012, .015) : p.y > .955 && p.z > -.36 ? vec3(.20, .11, .075) : p.y < .60 ? vec3(.03, .035, .06) : vec3(.045, .045, .055); if (abs(ax - .0) < .0) cor = vec3(0.); } // quem dirige
   else if (tipo < 7.5) { // paredão: caixa forrada, cones e anéis acesos no grave
@@ -810,7 +844,7 @@ void main(){
 
 S.borrifo = [VCAB + `
 layout(location=0) in vec2 aP; layout(location=2) in vec4 iA; layout(location=3) in vec4 iB; out vec2 vP; out vec4 vC; out float vS;
-void main(){ vec4 c = projeta(iA.xyz);  c.xy += aP * 2. * iA.w * vec2(VP[1][1] * tela.y * tela.z, VP[1][1]); vP = aP * 2.; vC = iB; vS = iA.y + aP.y * 2. * iA.w; if (iA.z < 1.) c = vec4(2., 2., 2., 1.); gl_Position = c; }`,
+void main(){ vec4 c = projeta(iA.xyz);  c.xy += aP * 2. * iA.w * vec2(VP[1][1] * tela.y * tela.z, VP[1][1]); vP = aP * 2.; vC = iB; vS = iA.y + aP.y * 2. * iA.w; if (c.w < .7) c = vec4(2., 2., 2., 1.); gl_Position = c; }`,
 CAB + `in vec2 vP; in vec4 vC; in float vS; out vec4 o; uniform sampler2D tRuido;
 void main(){ float r = dot(vP, vP); if (r > 1.) discard; float n = texture(tRuido, vP * .16 + vec2(vC.a * 7., cam.w * .35 + vC.a)).r * texture(tRuido, vP * .33 + vec2(cam.w * -.2, vC.a * 3.)).g; o = vec4(vC.rgb * n * (1. - r) * (1. - r) * smoothstep(0., .55, vS), 0.); }`];
 

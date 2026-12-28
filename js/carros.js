@@ -16,6 +16,10 @@ float cai(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return 
 // distância até uma janela de lados retos: u entre a(v) e b(v), v entre v0 e v1, canto r
 float jan(float u, float v, float v0, float v1, float a0, float a1, float b0, float b1, float r){ float t = clamp((v - v0) / (v1 - v0), -.2, 1.2), a = mix(a0, a1, t), b = mix(b0, b1, t); vec2 q = vec2(max(a - u, u - b), max(v0 - v, v - v1)) + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
 void abre(float d){ gV = min(gV, d); }
+vec2 plano(vec3 p, vec3 a){ return a.z > a.x && a.z > a.y ? p.xy : a.x > a.y ? p.zy : p.xz; }
+// fibra de carbono: trama de duas direções, que some quando fica menor que um ponto da tela
+void tramado(vec3 p, vec3 a){ vec2 q = plano(p, a) * 72., i = floor(q), f = fract(q); float t = mod(i.x + i.y, 4.) < 1.5 ? 1. : 0., k = 1. - smoothstep(.004, .012, gW), r = t > .5 ? abs(f.x - .5) : abs(f.y - .5); cor = mix(vec3(.015), vec3(.008 + .026 * t) * (1.15 - r), k); rug = .05; f0r = .05 + .035 * t * k; }
+
 // tubo de lanterna: a cor da lente muda com a peça escolhida
 void tubo(float dd, float r){ float w = gW, t = 1. - smoothstep(r + .004 * gFre - w, r + .004 * gFre + w, dd), f = gLan * .9 + gFre * 2.4; em += (VERM * (t * 5.2 + exp(-dd * 30.) * .42 + exp(-dd * 95.) * .9) + vec3(1., .55, .5) * t * .55) * f; }
 void pisca_(float dd, float lado){ float f = lado > 0. ? gPis.y : gPis.x; em += vec3(1., .33, .02) * exp(-dd * 60.) * f * 5.; }
@@ -36,7 +40,7 @@ void lentinha(vec2 q, float px, vec2 c, vec2 h){ float d = cai(q, c, h, .008), k
 // ------------------------------------------------------------------ fichas
 // rodas: [x, z] atrás e na frente, e = tamanho da roda; lan: centro das lanternas; asa, teto, banco: onde a peça encaixa; esc: saída do escape
 F.CARROS = {
-navalha: { fio: '-226,24 -224,92 -216,97 -178,97 -163,100 -95,124 -57,128 -27,128 11,126 103,91 156,84 201,72 216,64 224,56 226,22', fabrica: { pinta: [.004, .004, .006], asa: 'rua' }, nome: 'Navalha', larg: 1.86, comp: 4.52, alt: 1.29, fator: 1, malha: 'cupe', tras: [.800, -1.24], frente: [.795, 1.36], e: 1, lan: [.50, .80, -2.36], asa: [.972, -2.10, 1], ret: [.84, .90, 1.08, .53], barra: [.844, .712, -2.08], teto: [1.290, -.30, 1], banco: [.02, -.22, .95], esc: [.575, .215, -2.30], motor: 1, frase: 'Cupê japonês dos anos 90. É nela que o jogo foi afinado.',
+navalha: { placaY: 0.470, fio: '-226,24 -224,92 -216,97 -178,97 -163,100 -95,124 -57,128 -27,128 11,126 103,91 156,84 201,72 216,64 224,56 226,22', fabrica: { pinta: [.004, .004, .006], asa: 'rua' }, nome: 'Navalha', larg: 1.86, comp: 4.52, alt: 1.29, fator: 1, malha: 'cupe', tras: [.800, -1.24], frente: [.795, 1.36], e: 1, lan: [.50, .80, -2.36], asa: [.972, -2.10, 1], ret: [.84, .90, 1.08, .53], barra: [.844, .712, -2.08], teto: [1.290, -.30, 1], banco: [.02, -.22, .95], esc: [.575, .215, -2.30], motor: 1, frase: 'Cupê japonês dos anos 90. É nela que o jogo foi afinado.',
   pele: `
 void pele(vec3 p, vec3 nl, float ax){
   if (nl.z < -.12 && p.y > .95 && p.z < -.8) abre(jan(p.x, p.y, .985, 1.236, -.655, -.525, .655, .525, .035));
@@ -53,7 +57,7 @@ void pele(vec3 p, vec3 nl, float ax){
   if (nl.z > .2 && p.z > 2.0 && p.y > .24 && p.y < .41 && ax < .585) { cor *= .15 + .25 * step(.5, fract(p.y * 42.)); f0r *= .4; }
 }` },
 
-pulga: { fio: '-166,24 -158,85 -153,92 -136,128 -125,133 -120,133 3,134 25,131 86,87 97,82 125,78 147,69 158,54 164,37 166,22', fabrica: { cor: [18, 82, 44], roda: 7 }, nome: 'Pulga', larg: 1.48, comp: 3.32, alt: 1.36, fator: .8, malha: 'pulga', tras: [.632, -1.03], frente: [.628, 1.06], e: .80, lan: [.545, .655, -1.62], asa: [1.330, -1.26, .74], ret: [.705, .83, .98, .47], barra: [.655, .560, -1.50], teto: [1.352, -.50, .92], banco: [.12, -.10, .84], esc: [.40, .180, -1.57], motor: 1.42, frase: 'Cabe onde ninguém passa.',
+pulga: { placaY: 0.455, fio: '-166,24 -158,85 -153,92 -136,128 -125,133 -120,133 3,134 25,131 86,87 97,82 125,78 147,69 158,54 164,37 166,22', fabrica: { cor: [18, 82, 44], roda: 7 }, nome: 'Pulga', larg: 1.48, comp: 3.32, alt: 1.36, fator: .8, malha: 'pulga', tras: [.632, -1.03], frente: [.628, 1.06], e: .80, lan: [.545, .655, -1.62], asa: [1.330, -1.26, .74], ret: [.705, .83, .98, .47], barra: [.655, .560, -1.50], teto: [1.352, -.50, .92], banco: [.12, -.10, .84], esc: [.40, .180, -1.57], motor: 1.42, frase: 'Cabe onde ninguém passa.',
   pele: `
 void pele(vec3 p, vec3 nl, float ax){
   if (nl.z < -.3 && p.y > .88 && p.z < -1.2) abre(jan(p.x, p.y, .930, 1.225, -.585, -.505, .585, .505, .05));
@@ -70,7 +74,7 @@ void pele(vec3 p, vec3 nl, float ax){
   if (p.y > .305 && p.y < .374 && abs(p.z) > 1.50 && (ax > .62 || abs(p.z) > 1.60)) cromo = 1.;
 }` },
 
-cacamba: { fio: '-239,24 -237,52 -229,94 -221,94 -213,105 -76,105 -68,94 -52,95 -44,106 -36,134 -28,139 4,140 28,136 100,95 165,92 213,88 229,81 237,60 239,22', fabrica: { cor: [152, 60, 22], roda: 6, aro: 'ouro' }, nome: 'Caçamba', larg: 1.92, comp: 4.78, alt: 1.42, fator: 1.1, malha: 'cacamba', tras: [.815, -1.42], frente: [.812, 1.55], e: .98, lan: [.832, .70, -2.40], asa: [.950, -2.24, .98], ret: [.87, .96, 1.11, .60], barra: [.900, .850, -2.30], teto: [1.408, -.08, .68], banco: [.10, -.02, .94], esc: [.56, .250, -2.30], motor: .84, paredao: [.525, -1.02], frase: 'Paredão de som na caçamba, batendo junto com a música.',
+cacamba: { placaY: 0.430, fio: '-239,24 -237,52 -229,94 -221,94 -213,105 -76,105 -68,94 -52,95 -44,106 -36,134 -28,139 4,140 28,136 100,95 165,92 213,88 229,81 237,60 239,22', fabrica: { cor: [152, 60, 22], roda: 6, aro: 'ouro' }, nome: 'Caçamba', larg: 1.92, comp: 4.78, alt: 1.42, fator: 1.1, malha: 'cacamba', tras: [.815, -1.42], frente: [.812, 1.55], e: .98, lan: [.832, .70, -2.40], asa: [.950, -2.24, .98], ret: [.87, .96, 1.11, .60], barra: [.900, .850, -2.30], teto: [1.408, -.08, .68], banco: [.10, -.02, .94], esc: [.56, .250, -2.30], motor: .84, paredao: [.525, -1.02], frase: 'Paredão de som na caçamba, batendo junto com a música.',
   pele: `
 void pele(vec3 p, vec3 nl, float ax){
   if (nl.z < -.4 && p.y > .96 && p.z < -.3 && p.z > -.6) abre(jan(p.x, p.y, 1.010, 1.300, -.640, -.555, .640, .555, .04));
@@ -85,7 +89,7 @@ void pele(vec3 p, vec3 nl, float ax){
   if (nl.z > .2 && p.z > 2.1) { vec2 q = vec2(ax, p.y); if (p.y > .600 && p.y < .780 && ax < .805) { float d = cai(q, vec2(.660, .690), vec2(.120, .066), .02); if (d < 0.) { cor = vec3(.02); luzF(cob(cai(q, vec2(.660, .714), vec2(.100, .010), .008)) + cob(cai(q, vec2(.660, .668), vec2(.100, .010), .008))); } else { cor *= .05 + .6 * step(.70, fract(p.y * 29.4 + .2)); f0r *= .6; } } else if (ax < .56 && p.y > .26 && p.y < .40) { cor = vec3(.005); f0r *= .3; } }
 }` },
 
-bruta: { fio: '-243,24 -241,96 -233,100 -200,104 -110,125 -69,129 -20,129 4,127 61,96 69,95 78,101 184,98 200,88 233,85 241,80 243,22', fabrica: { cor: [38, 85, 48], roda: 6, adesivo: 'faixas' }, nome: 'Bruta', larg: 1.95, comp: 4.86, alt: 1.30, fator: 1.15, malha: 'bruta', tras: [.840, -1.32], frente: [.832, 1.52], e: 1.02, lan: [.54, .735, -2.42], asa: [1.012, -2.18, 1.01], ret: [.865, .91, 1.06, .44], barra: [.842, .790, -2.25], teto: [1.302, -.42, 1], banco: [.03, -.26, .97], esc: [.60, .195, -2.31], motor: .68, frase: 'Capô comprido, quadril largo e motor grave.',
+bruta: { placaY: 0.735, fio: '-243,24 -241,96 -233,100 -200,104 -110,125 -69,129 -20,129 4,127 61,96 69,95 78,101 184,98 200,88 233,85 241,80 243,22', fabrica: { cor: [38, 85, 48], roda: 6, adesivo: 'faixas' }, nome: 'Bruta', larg: 1.95, comp: 4.86, alt: 1.30, fator: 1.15, malha: 'bruta', tras: [.840, -1.32], frente: [.832, 1.52], e: 1.02, lan: [.54, .735, -2.42], asa: [1.012, -2.18, 1.01], ret: [.865, .91, 1.06, .44], barra: [.842, .790, -2.25], teto: [1.302, -.42, 1], banco: [.03, -.26, .97], esc: [.60, .195, -2.31], motor: .68, frase: 'Capô comprido, quadril largo e motor grave.',
   pele: `
 void pele(vec3 p, vec3 nl, float ax){
   if (nl.y > .45 && nl.z < -.05 && p.z < -.9 && p.z > -1.9 && p.y > 1.05) abre(jan(p.x, p.z, -1.740, -.980, -.560, -.500, .560, .500, .06));
@@ -100,7 +104,7 @@ void pele(vec3 p, vec3 nl, float ax){
   if (gV > 0. && gV < .020 && p.y > .94) cromo = 1.;
 }` },
 
-cunha: { fio: '-218,24 -209,88 -194,90 -172,88 -113,96 -106,99 -99,98 -92,101 -70,105 -18,108 11,103 113,67 201,44 209,41 216,34 218,22', fabrica: { cor: [225, 16, 88], roda: 5 }, nome: 'Cunha', larg: 1.98, comp: 4.36, alt: 1.10, fator: 1.2, malha: 'cunha', tras: [.858, -1.28], frente: [.820, 1.27], e: .98, lan: [.52, .70, -2.16], asa: [.898, -1.90, 1.03], ret: [.845, .78, .93, .46], barra: [.795, .790, -2.00], teto: [1.080, -.36, .9], banco: [-.16, -.16, .90], esc: [.12, .245, -2.14], motor: 1.18, frase: 'Uma reta só, do bico ao teto.',
+cunha: { placaY: 0.455, fio: '-218,24 -209,88 -194,90 -172,88 -113,96 -106,99 -99,98 -92,101 -70,105 -18,108 11,103 113,67 201,44 209,41 216,34 218,22', fabrica: { cor: [225, 16, 88], roda: 5 }, nome: 'Cunha', larg: 1.98, comp: 4.36, alt: 1.10, fator: 1.2, malha: 'cunha', tras: [.858, -1.28], frente: [.820, 1.27], e: .98, lan: [.52, .70, -2.16], asa: [.898, -1.90, 1.03], ret: [.845, .78, .93, .46], barra: [.795, .790, -2.00], teto: [1.080, -.36, .9], banco: [-.16, -.16, .90], esc: [.12, .245, -2.14], motor: 1.18, frase: 'Uma reta só, do bico ao teto.',
   pele: `
 void pele(vec3 p, vec3 nl, float ax){
   float v = p.y + p.z * .0544;
@@ -117,7 +121,7 @@ void pele(vec3 p, vec3 nl, float ax){
   if (nl.z > .2 && p.z > 1.95) { if (ax < .60 && p.y > .215 && p.y < .31) { cor = vec3(.005); f0r *= .3; } if (ax > .685 && ax < .81 && p.y > .27 && p.y < .33) em += vec3(1., .42, .04) * .25 * gLan; }
 }` },
 
-barca: { fio: '-263,24 -261,91 -252,106 -243,106 -234,103 -181,103 -111,136 -84,139 -4,140 31,136 111,99 190,95 243,87 252,89 261,88 263,22', fabrica: { cor: [222, 72, 26], roda: 3 }, nome: 'Barca', larg: 2.06, comp: 5.26, alt: 1.40, fator: 1.3, malha: 'barca', tras: [.895, -1.47], frente: [.892, 1.62], e: 1.06, lan: [.60, .82, -2.66], asa: [1.050, -2.40, 1.09], ret: [.945, .98, 1.13, .66], barra: [.850, .850, -2.45], teto: [1.402, -.42, 1.05], banco: [.08, -.02, 1.02], esc: [.62, .200, -2.52], motor: .78, frase: 'Cinco metros de carro. Cada passe vale mais.',
+barca: { placaY: 0.505, fio: '-263,24 -261,91 -252,106 -243,106 -234,103 -181,103 -111,136 -84,139 -4,140 31,136 111,99 190,95 243,87 252,89 261,88 263,22', fabrica: { cor: [222, 72, 26], roda: 3 }, nome: 'Barca', larg: 2.06, comp: 5.26, alt: 1.40, fator: 1.3, malha: 'barca', tras: [.895, -1.47], frente: [.892, 1.62], e: 1.06, lan: [.60, .82, -2.66], asa: [1.050, -2.40, 1.09], ret: [.945, .98, 1.13, .66], barra: [.850, .850, -2.45], teto: [1.402, -.42, 1.05], banco: [.08, -.02, 1.02], esc: [.62, .200, -2.52], motor: .78, frase: 'Cinco metros de carro. Cada passe vale mais.',
   pele: `
 void pele(vec3 p, vec3 nl, float ax){
   if (nl.z < -.2 && p.y > 1.05 && p.z < -1.0) abre(jan(p.x, p.y, 1.080, 1.335, -.710, -.620, .710, .620, .05));
@@ -188,5 +192,5 @@ void pele(vec3 p, vec3 nl, float ax){
 // ficha compacta -> carro: medidas em milímetros, vistas e janelas em 16 bits
 F.registra = function (lista) { for (const [id, marca, nome, ano, grupo, m, frase, visual, J, fio] of lista) { const q = m.map(v => v / 1000), b = atob(J), n = b.length / 2, a = new Float32Array(n); for (let i = 0; i < n; i++) { let v = b.charCodeAt(2 * i) | b.charCodeAt(2 * i + 1) << 8; if (v > 32767) v -= 65536; a[i] = v / 4000; }
   const [larg, comp, alt, xt, zt, xd, zd, R, aro, lr, Ra, lx, ly, lz, fy, ay, az, ae, ty, tz, te, by, bz, be, ex, ey, ez, r0, r1, r2, r3, b0, b1, b2, py, nx, ny, nw, motor, voz, aberto, nj, jy, jr, fx] = q, vis = a.slice(0, 16), jan = new Float32Array(108); jan.set(a.slice(16, 16 + 96)); jan.set(a.slice(112, 120), 100); jan.set([jr, jy, Math.round(nj * 1000), larg / 2], 96); for (let i = 0; i < 4; i++) { vis[i * 4 + 2] = 1 / vis[i * 4 + 2]; vis[i * 4 + 3] = 1 / vis[i * 4 + 3]; }
-  F.CARROS[id] = { id, marca, nome, ano, grupo, frota: 1, larg, comp, alt, fator: Math.round((1 + (larg - 1.86) * (larg > 1.86 ? 1.5 : .53)) * 20) / 20, malha: id, tras: [xt, zt], frente: [xd, zd], e: R / .342, aro, lr, lan: [lx, ly, lz], fy, fx, asa: [ay, az, ae], teto: [ty, tz, te], banco: [by, bz, be], esc: [ex, ey, ez], ret: [r0, r1, r2, r3], barra: [b0, b1, b2], motor, voz: Math.round(voz * 1000), aberto: aberto > 0, frase, fabrica: visual, vis, jan, chassi: new Float32Array([zt, zd, Ra, R]), sel: new Float32Array([py, nx, ny, nw]), fio }; } };
+  F.CARROS[id] = { id, marca, nome, ano, grupo, frota: 1, larg, comp, alt, fator: Math.round((1 + (larg - 1.86) * (larg > 1.86 ? 1.5 : .53)) * 20) / 20, malha: id, tras: [xt, zt], frente: [xd, zd], e: R / .342, aro, lr, lan: [lx, ly, lz], fy, fx, asa: [ay, az, ae], teto: [ty, tz, te], banco: [by, bz, be], esc: [ex, ey, ez], ret: [r0, r1, r2, r3], barra: [b0, b1, b2], motor, voz: Math.round(voz * 1000), aberto: aberto > 0, frase, fabrica: visual, vis, jan, chassi: new Float32Array([zt, zd, Ra, R]), sel: new Float32Array([Math.abs(ex) < .265 && Math.abs(ey - py) < .107 ? ey + .175 : py, nx, ny, nw]) /* placa que caía atrás do escape sobe */, fio }; } };
 }

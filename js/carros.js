@@ -6,6 +6,14 @@ const F = FINO;
 
 // ------------------------------------------------------------------ o que toda pele usa (GLSL)
 F.PELE = `
+#ifndef LEVE
+uniform float uSemCapo; // a tampa do capô foi trocada: a linha da antiga some
+#define FOLGA .0035
+#define ALTO(x) ((x) > 0.)
+#else // no carro do trânsito a malha é grossa: a pintura faz as barras da grade
+#define FOLGA .024
+#define ALTO(x) true
+#endif
 float gPint = -1., gCob = 0., gLente = 0., gW, gV = 9., gLan, gFre, gFar, gBri = 0., gPc = 1., vidro, rug, f0r, junta, fosco, cromo, placa_, gPx = 800.; vec2 gPis, gPl; vec3 cor, em;
 const vec3 VERM = vec3(1., .010, .035);
 float sg(vec2 p, vec2 a, vec2 b){ vec2 q = p - a, r = b - a; return length(q - r * clamp(dot(q, r) / dot(r, r), 0., 1.)); }
@@ -13,6 +21,8 @@ float fx(float a, float b, float x){ float w = gW; return smoothstep(a - w, a + 
 float corte(float d){ return 1. - smoothstep(.0028, .0028 + gW, abs(d)); }
 float cob(float d){ return 1. - smoothstep(-gW, gW, d); } // distância -> cobertura
 float cai(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+// distância até uma caixa de canto redondo: o cromo acaba onde a peça acaba
+float caixa3(vec3 p, vec3 c, vec3 h, float r){ vec3 q = abs(p - c) - h + r; return length(max(q, 0.)) + min(max(q.x, max(q.y, q.z)), 0.) - r; }
 // distância até uma janela de lados retos: u entre a(v) e b(v), v entre v0 e v1, canto r
 float jan(float u, float v, float v0, float v1, float a0, float a1, float b0, float b1, float r){ float t = clamp((v - v0) / (v1 - v0), -.2, 1.2), a = mix(a0, a1, t), b = mix(b0, b1, t); vec2 q = vec2(max(a - u, u - b), max(v0 - v, v - v1)) + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
 void abre(float d){ gV = min(gV, d); }
@@ -23,7 +33,13 @@ void tramado(vec3 p, vec3 a){ vec2 q = plano(p, a) * 72., i = floor(q), f = frac
 // tubo de lanterna: a cor da lente muda com a peça escolhida
 void tubo(float dd, float r){ float w = gW, t = 1. - smoothstep(r + .004 * gFre - w, r + .004 * gFre + w, dd), f = gLan * .9 + gFre * 2.4; em += (VERM * (t * 5.2 + exp(-dd * 30.) * .42 + exp(-dd * 95.) * .9) + vec3(1., .55, .5) * t * .55) * f; }
 void pisca_(float dd, float lado){ float f = lado > 0. ? gPis.y : gPis.x; em += vec3(1., .33, .02) * exp(-dd * 60.) * f * 5.; }
+#ifdef LEVE
 void luzF(float c){ em += FAROL * c * 9. * gFar + FAROL * .02 * c; }
+#else
+void luzF(float c){}
+#endif
+// lente chapada, para o carro do trânsito: cor, forma e o miolo mais claro onde a lâmpada está. O carro da garagem tem a peça inteira (lanternas.js)
+void lenteT(vec2 q, vec2 c, vec2 h, float r, vec3 t, vec3 fo){ float d = cai(q, c, h, r), k = cob(d); if (k > .01) { vec2 e = (q - c) / h; float s = .30 + .85 * exp(-dot(e, e) * 1.3); cor = mix(cor, t * (.3 + .4 * s), k); em += t / max(t.r, .01) * k * s * dot(fo, vec3(gLan * 2.4, gFre * 6., 1.)); f0r = .06; } junta = max(junta, corte(d - .003) * .9); }
 // placa: borda macia, duas lampadinhas em cima e a luz que elas derramam no para-choque
 void placaEm(vec3 p, float y0){ float dy = p.y - y0, ax = abs(p.x), d = min(.205 - ax, .062 - abs(dy)), w = gW * .7; if (d > -w) { placa_ = 1.; gPc = clamp(d / w * .5 + .5, 0., 1.); gPl = clamp(vec2((p.x + .205) / .41, (dy + .062) / .124), .004, .996); }
   gBri = exp(-max(abs(dy) - .062, 0.) * (dy > 0. ? 30. : 17.)) * (1. - smoothstep(.09, .208, ax)); float l = cob(cai(vec2(ax, dy), vec2(.075, .079), vec2(.024, .0065), .004)); if (l > .01 && placa_ < .5) { cor = mix(cor, vec3(.01), l); em += vec3(1., .93, .84) * l * 1.5 * gLan; } }
@@ -47,8 +63,8 @@ void pele(vec3 p, vec3 nl, float ax){
   if (nl.z > .12 && p.z > .05 && p.y > .90) abre(jan(p.x, p.y, .945, 1.242, -.680, -.532, .680, .532, .035));
   if (abs(nl.x) > .42 && p.y > .92 && p.y < 1.26) { abre(jan(p.z, p.y, .952, 1.228, -1.259, -.811, -.535, -.535, .025)); abre(jan(p.z, p.y, .952, 1.228, -.475, -.475, .726, .154, .025)); }
   if (abs(nl.x) > .5) { junta = max(corte(p.z + .60) * fx(.22, .925, p.y), corte(p.z - .735) * fx(.22, .90, p.y)); junta = max(junta, corte(p.y - .225) * fx(-.60, .735, p.z)); junta = max(junta, corte(length(vec2(p.z + 1.62, p.y - .80)) - .062) * step(0., p.x)); fosco = fx(-.50, -.36, p.z) * fx(.742, .778, p.y); }
-  if (nl.y > .6 && p.y < 1.) { junta = max(junta, corte(ax - .705) * fx(.93, 2.02, p.z)); junta = max(junta, corte(p.z - .93) * fx(-.705, .705, p.x)); junta = max(junta, corte(ax - .69) * fx(-2.19, -1.70, p.z)); junta = max(junta, corte(p.z + 1.70) * fx(-.69, .69, p.x)); }
-  if (nl.z < -.35 && p.z < -2.08 && p.y > .685 && p.y < .880 && ax < .775) { cor = vec3(.006); f0r = .05; vec2 q = vec2(ax, p.y); tubo(min(min(sg(q, vec2(.712, .728), vec2(.712, .826)), min(sg(q, vec2(.712, .826), vec2(.694, .844)), sg(q, vec2(.694, .844), vec2(.215, .844)))), sg(q, vec2(.655, .776), vec2(.330, .776))), .0085); pisca_(sg(q, vec2(.655, .728), vec2(.43, .728)), p.x); }
+  if (nl.y > .6 && p.y < 1.) { junta = max(junta, (1. - uSemCapo) * corte(ax - .705) * fx(.93, 2.02, p.z)); junta = max(junta, (1. - uSemCapo) * corte(p.z - .93) * fx(-.705, .705, p.x)); junta = max(junta, corte(ax - .69) * fx(-2.19, -1.70, p.z)); junta = max(junta, corte(p.z + 1.70) * fx(-.69, .69, p.x)); }
+  if (nl.z < -.35 && p.z < -2.08 && p.y > .685 && p.y < .880 && ax < .775) { cor = vec3(.006); f0r = .05; vec2 q = vec2(ax, p.y); }
   if (nl.z < -.3 && ax < .165 && p.y > 1.246 && p.y < 1.266) em += VERM * gFre * 5.;
   if (nl.z < -.5 && p.z < -2.15 && ax < .215) placaEm(p, .470);
   if (nl.z < -.35 && p.z < -2.08) { vec2 q = vec2(ax, p.y); if (p.y > .69 && p.y < .87) { junta = max(junta, corte(ax - .198) * .6); if (placa_ < .5) nomeEm(p.xy, vec2(0., .792), .168); chaveEm(p.xy, vec2(0., .722), .0125); } if (p.y < .60 && placa_ < .5) { olhoGato(q, vec2(.640, .372), vec2(.080, .0125)); lentinha(q, p.x, vec2(.340, .470), vec2(.060, .019)); junta = max(junta, corte(p.y - .318) * step(ax, .60)); junta = max(junta, corte(ax - .60 - (.318 - p.y) * .6) * step(p.y, .318)); } }
@@ -64,29 +80,39 @@ void pele(vec3 p, vec3 nl, float ax){
   if (nl.z > .15 && p.z > .1 && p.y > .865) abre(jan(p.x, p.y, .895, 1.270, -.600, -.490, .600, .490, .05));
   if (abs(nl.x) > .5 && p.y > .88) { abre(jan(p.z, p.y, .910, 1.235, -1.375, -1.240, -.360, -.360, .04)); abre(jan(p.z, p.y, .910, 1.235, -.290, -.290, .630, .190, .03)); }
   if (abs(nl.x) > .5) { junta = max(corte(p.z + .325) * fx(.21, .90, p.y), corte(p.z - .655) * fx(.21, .86, p.y)); junta = max(junta, corte(p.y - .215) * fx(-.325, .655, p.z)); fosco = fx(-.235, -.115, p.z) * fx(.752, .782, p.y); junta = max(junta, corte(length(vec2(p.z + 1.20, p.y - .75)) - .052) * step(0., p.x)); cromo = max(cromo, fx(.610, .622, p.y) * step(ax, .8) * (1. - fx(-.33, -.32, p.z)) * (1. - fx(.65, .66, p.z))); }
-  if (nl.y > .5 && p.y < .90 && p.z > .7) { junta = max(junta, corte(ax - .555) * fx(.78, 1.46, p.z)); junta = max(junta, corte(p.z - .795) * fx(-.555, .555, p.x)); if (abs(p.x - .20) < .125 && p.z > 1.13 && p.z < 1.19 && p.y > .82) cor = vec3(.004); }
+  if (nl.y > .5 && p.y < .90 && p.z > .7) { junta = max(junta, (1. - uSemCapo) * corte(ax - .555) * fx(.78, 1.46, p.z)); junta = max(junta, (1. - uSemCapo) * corte(p.z - .795) * fx(-.555, .555, p.x)); if (abs(p.x - .20) < .125 && p.z > 1.13 && p.z < 1.19 && p.y > .82) cor = vec3(.004); }
   if (nl.z < -.3 && p.z < -1.45) { junta = max(junta, corte(cai(vec2(p.x, p.y), vec2(0., .90), vec2(.640, .355), .05)) * step(p.y, .92));
-    float r = length(vec2(ax - .545, p.y - .655)); if (r < .092) { cor = vec3(.006); f0r = .05; float a = atan(p.y - .655, ax - .545); float vao = smoothstep(.16, .22, abs(abs(a) - 1.5708)); tubo(mix(.05, abs(r - .064), vao), .0080); em += VERM * exp(-r * r * 2600.) * (gFre * 6. + .5 * gLan); pisca_(abs(r - .034), p.x); }
-    else if (r < .108) cromo = 1.; }
+#ifdef LEVE
+    float r = length(vec2(ax - .545, p.y - .655)); if (r < .086) { float pk = p.x > 0. ? gPis.y : gPis.x; lenteT(vec2(ax, p.y), vec2(.545, .655), vec2(.084), .083, vec3(.36, .006, .012), vec3(1., 1., 0.)); lenteT(vec2(ax, p.y), vec2(.545, .655), vec2(.034), .033, vec3(.50, .17, .02), vec3(0., 0., pk * 5.)); } else if (r < .092) cromo = 1.;
+#endif
+  }
   if (nl.z < -.4 && p.z < -1.55 && ax < .215) placaEm(p, .455);
   if (nl.z < -.3 && p.z < -1.45 && p.y < .90) { if (placa_ < .5 && ax < .30 && p.y > .56) nomeEm(p.xy, vec2(0., .632), .118); if (cai(vec2(ax, p.y), vec2(0., .768), vec2(.092, .0105), .008) < 0. && p.y > .7) cromo = 1.; chaveEm(p.xy, vec2(0., .728), .0110); if (p.y < .300) olhoGato(vec2(ax, p.y), vec2(.545, .262), vec2(.050, .0125)); }
-  if (nl.z > .2 && p.z > 1.40) { float r = length(vec2(ax - .500, p.y - .592)); if (r < .092) { cor = vec3(.02); luzF(cob(r - .052) * .55 + cob(abs(r - .076) - .007)); } else if (r < .115) cromo = 1.; else if (ax < .330 && p.y > .545 && p.y < .625) { cor *= .06 + .5 * step(.72, fract(p.y * 62.)); f0r *= .5; } else if (ax < .40 && p.y > .22 && p.y < .33) { cor = vec3(.005); f0r *= .3; } }
-  if (p.y > .305 && p.y < .374 && abs(p.z) > 1.50 && (ax > .62 || abs(p.z) > 1.60)) cromo = 1.;
+  if (p.z > 1.362 && length(vec2(ax - .500, p.y - .592)) < .1130) { float r = length(vec2(ax - .500, p.y - .592)); if (r < .0925 && nl.z > .2) { cor = vec3(.02); luzF(cob(r - .052) * .55 + cob(abs(r - .076) - .007)); } else cromo = 1.; }
+  else if (nl.z > .2 && p.z > 1.40) { if (ax < .330 && p.y > .545 && p.y < .625) { cor *= .06 + .5 * step(.72, fract(p.y * 62.)); f0r *= .5; } else if (ax < .40 && p.y > .22 && p.y < .33) { cor = vec3(.005); f0r *= .3; } else if (p.y > .19 && p.y < .35 && ax < .47 && abs(nl.x) > .40) { cor = vec3(.005); f0r *= .2; rug = .8; } }
+  { float a3 = ax * ax * ax; if (caixa3(vec3(ax, p.y, p.z + .20 * a3), vec3(0., .345, 1.600), vec3(.665, .024, .075), .022) < FOLGA || caixa3(vec3(ax, p.y, p.z - .12 * a3), vec3(0., .335, -1.655), vec3(.640, .026, .020), .018) < FOLGA) { cromo = 1.; if (p.z > 0. && nl.z > .3 && abs(p.y - .345) < .0055 && ax < .600) { cromo = 0.; cor = vec3(.004); } } }
 }` },
 
 cacamba: { placaY: 0.430, fio: '-239,24 -237,52 -229,94 -221,94 -213,105 -76,105 -68,94 -52,95 -44,106 -36,134 -28,139 4,140 28,136 100,95 165,92 213,88 229,81 237,60 239,22', fabrica: { cor: [152, 60, 22], roda: 6, aro: 'ouro' }, nome: 'Caçamba', larg: 1.92, comp: 4.78, alt: 1.42, fator: 1.1, malha: 'cacamba', tras: [.815, -1.42], frente: [.812, 1.55], e: .98, lan: [.832, .70, -2.40], asa: [.950, -2.24, .98], ret: [.87, .96, 1.11, .60], barra: [.900, .850, -2.30], teto: [1.408, -.08, .68], banco: [.10, -.02, .94], esc: [.56, .250, -2.30], motor: .84, paredao: [.525, -1.02], frase: 'Paredão de som na caçamba, batendo junto com a música.',
   pele: `
 void pele(vec3 p, vec3 nl, float ax){
+  if (p.z < -2.2 && nl.z >= -.3 && ax > .228 && caixa3(vec3(ax, p.y, p.z - .03 * ax * ax * ax), vec3(0., .430, -2.395), vec3(.885, .062, .060), .024) < FOLGA) cromo = 1.;
   if (nl.z < -.4 && p.y > .96 && p.z < -.3 && p.z > -.6) abre(jan(p.x, p.y, 1.010, 1.300, -.640, -.555, .640, .555, .04));
   if (nl.z > .15 && p.z > .1 && p.y > .955) abre(jan(p.x, p.y, .990, 1.335, -.755, -.630, .755, .630, .04));
   if (abs(nl.x) > .5 && p.y > .965 && p.z > -.45) abre(jan(p.z, p.y, .990, 1.320, -.395, -.310, .690, .180, .04));
   if (abs(nl.x) > .5) { junta = max(corte(p.z + .405) * fx(.23, .96, p.y), corte(p.z - .800) * fx(.23, .93, p.y)); junta = max(junta, corte(p.y - .235) * fx(-.405, .800, p.z)); fosco = fx(-.32, -.18, p.z) * fx(.800, .834, p.y); }
-  if (nl.y > .6 && p.y < 1. && p.z > .6) { junta = max(junta, corte(ax - .760) * fx(.98, 2.20, p.z)); junta = max(junta, corte(p.z - .985) * fx(-.76, .76, p.x)); }
+  if (nl.y > .6 && p.y < 1. && p.z > .6) { junta = max(junta, (1. - uSemCapo) * corte(ax - .760) * fx(.98, 2.20, p.z)); junta = max(junta, (1. - uSemCapo) * corte(p.z - .985) * fx(-.76, .76, p.x)); }
   if (p.z < -.60 && p.z > -2.30 && ax < .790 && p.y < .945) { cor = vec3(.010); rug = .6; f0r = .03; } if (p.y > .955 && p.z < -.60) cromo = 1.;
-  if (nl.z < -.3 && p.z < -2.30) { vec2 q = vec2(ax, p.y); if (cai(q, vec2(.832, .700), vec2(.048, .180), .012) < 0.) { cor = vec3(.006); f0r = .05; tubo(min(sg(q, vec2(.848, .575), vec2(.848, .835)), sg(q, vec2(.815, .640), vec2(.815, .770))), .0085); pisca_(sg(q, vec2(.830, .548), vec2(.832, .552)), p.x); }
+  if (nl.z < -.3 && p.z < -2.30) { vec2 q = vec2(ax, p.y); 
+#ifdef LEVE
+    if (cai(q, vec2(.850, .706), vec2(.074, .172), .012) < 0.) { float pk = p.x > 0. ? gPis.y : gPis.x; lenteT(q, vec2(.850, .792), vec2(.070, .084), .008, vec3(.36, .006, .012), vec3(1., 1., 0.)); lenteT(q, vec2(.850, .660), vec2(.070, .042), .006, vec3(.55, .17, .01), vec3(0., 0., pk * 5.)); lenteT(q, vec2(.850, .574), vec2(.070, .042), .006, vec3(.42), vec3(0.)); }
+#endif
+   
     if (p.y > .365 && p.y < .495) { if (ax > .23) { cromo = 1.; if (ax > .42 && ax < .84 && p.y > .462) { cromo = 0.; cor = vec3(.012) * (.6 + step(.5, fract(ax * 46.))); rug = .5; } } else placaEm(p, .430); }
     if (p.y > .56 && ax < .74) { if (placa_ < .5) nomeEm(p.xy, vec2(0., .690), .400); float t = cai(q, vec2(0., .868), vec2(.118, .026), .010); junta = max(junta, corte(t) * .8); if (t < 0.) { cor = vec3(.010); rug = .5; if (cai(q, vec2(0., .866), vec2(.088, .010), .006) < 0.) cromo = 1.; } chaveEm(p.xy, vec2(.165, .868), .0115); } if (p.y < .355) olhoGato(q, vec2(.700, .312), vec2(.070, .0135)); }
-  if (nl.z > .2 && p.z > 2.1) { vec2 q = vec2(ax, p.y); if (p.y > .600 && p.y < .780 && ax < .805) { float d = cai(q, vec2(.660, .690), vec2(.120, .066), .02); if (d < 0.) { cor = vec3(.02); luzF(cob(cai(q, vec2(.660, .714), vec2(.100, .010), .008)) + cob(cai(q, vec2(.660, .668), vec2(.100, .010), .008))); } else { cor *= .05 + .6 * step(.70, fract(p.y * 29.4 + .2)); f0r *= .6; } } else if (ax < .56 && p.y > .26 && p.y < .40) { cor = vec3(.005); f0r *= .3; } }
+  if (p.z > 2.05) { vec2 q = vec2(ax, p.y); float zc = p.z + .13 * ax * ax * ax, dg = cai(q, vec2(0., .690), vec2(.800, .088), .020);
+    if (dg < .004 && zc < 2.364) { float d = cai(q, vec2(.660, .690), vec2(.120, .066), .02); if (d < 0. && nl.z > .2) { cor = vec3(.02); luzF(cob(cai(q, vec2(.660, .714), vec2(.100, .010), .008)) + cob(cai(q, vec2(.660, .668), vec2(.100, .010), .008))); } else if (ALTO(zc - 2.3125) && ax < .503 && abs(fract((p.y - .690) / .034 + .5) - .5) * .034 < .0050) cromo = 1.; else { cor = vec3(.008); f0r = .02; rug = .55; } }
+    else if (nl.z > .2 && ax < .56 && p.y > .26 && p.y < .40) { cor = vec3(.005); f0r *= .3; } }
 }` },
 
 bruta: { placaY: 0.735, fio: '-243,24 -241,96 -233,100 -200,104 -110,125 -69,129 -20,129 4,127 61,96 69,95 78,101 184,98 200,88 233,85 241,80 243,22', fabrica: { cor: [38, 85, 48], roda: 6, adesivo: 'faixas' }, nome: 'Bruta', larg: 1.95, comp: 4.86, alt: 1.30, fator: 1.15, malha: 'bruta', tras: [.840, -1.32], frente: [.832, 1.52], e: 1.02, lan: [.54, .735, -2.42], asa: [1.012, -2.18, 1.01], ret: [.865, .91, 1.06, .44], barra: [.842, .790, -2.25], teto: [1.302, -.42, 1], banco: [.03, -.26, .97], esc: [.60, .195, -2.31], motor: .68, frase: 'Capô comprido, quadril largo e motor grave.',
@@ -96,11 +122,13 @@ void pele(vec3 p, vec3 nl, float ax){
   if (nl.z > .15 && p.z > .0 && p.y > .935) abre(jan(p.x, p.y, .960, 1.245, -.700, -.540, .700, .540, .04));
   if (abs(nl.x) > .45 && p.y > .94 && p.y < 1.25) { abre(jan(p.z, p.y, .965, 1.200, -1.070, -.880, -.470, -.470, .03)); abre(jan(p.z, p.y, .955, 1.200, -.446, -.446, .440, .020, .03)); }
   if (abs(nl.x) > .5) { junta = max(corte(p.z + .458) * fx(.25, .94, p.y), corte(p.z - .740) * fx(.25, .90, p.y)); junta = max(junta, corte(p.y - .255) * fx(-.458, .740, p.z)); fosco = fx(-.375, -.235, p.z) * fx(.775, .800, p.y); }
-  if (nl.y > .6 && p.y < 1.04) { junta = max(junta, corte(ax - .765) * fx(.80, 2.30, p.z)); junta = max(junta, corte(p.z - .775) * fx(-.765, .765, p.x)); junta = max(junta, corte(ax - .70) * fx(-2.36, -1.96, p.z)); junta = max(junta, corte(p.z + 1.955) * fx(-.70, .70, p.x)); if (ax < .24 && p.z > .66 && p.z < .79 && p.y > .955) cor = vec3(.003); }
-  if (nl.z < -.35 && p.z < -2.25) { vec2 q = vec2(ax, p.y); if (cai(q, vec2(0., .735), vec2(.815, .112), .022) < 0.) { if (ax < .222 && abs(p.y - .735) < .070) placaEm(p, .735); else { cor = vec3(.007); f0r = .05; float d = 9.; for (int i = 0; i < 3; i++) { float x = .345 + float(i) * .155; d = min(d, min(sg(q, vec2(x - .036, .672), vec2(x - .036, .798)), sg(q, vec2(x + .036, .672), vec2(x + .036, .798)))); } tubo(d, .0100); pisca_(sg(q, vec2(.655, .735), vec2(.656, .736)), p.x); } } }
+  if (nl.y > .6 && p.y < 1.04) { junta = max(junta, (1. - uSemCapo) * corte(ax - .765) * fx(.80, 2.30, p.z)); junta = max(junta, (1. - uSemCapo) * corte(p.z - .775) * fx(-.765, .765, p.x)); junta = max(junta, corte(ax - .70) * fx(-2.36, -1.96, p.z)); junta = max(junta, corte(p.z + 1.955) * fx(-.70, .70, p.x)); if (ax < .24 && p.z > .66 && p.z < .79 && p.y > .955) cor = vec3(.003); }
+  if (nl.z < -.35 && p.z < -2.25) { vec2 q = vec2(ax, p.y); if (cai(q, vec2(0., .735), vec2(.815, .112), .022) < 0.) { if (ax < .222 && abs(p.y - .735) < .070) placaEm(p, .735); else { cor = vec3(.007); f0r = .05; } } }
   if (nl.z < -.3 && p.z < -2.25) { vec2 q = vec2(ax, p.y); if (p.y > .86 && placa_ < .5) { nomeEm(p.xy, vec2(.575, .900), .135); chaveEm(p.xy, vec2(0., .892), .0130); } if (p.y < .445) { olhoGato(q, vec2(.735, .392), vec2(.062, .0140)); lentinha(q, p.x, vec2(.420, .392), vec2(.066, .0200)); junta = max(junta, corte(p.y - .330) * step(ax, .86)); } }
-  if (nl.z > .2 && p.z > 2.15) { vec2 q = vec2(ax, p.y); if (cai(q, vec2(0., .655), vec2(.835, .122), .035) < 0.) { float r = length(q - vec2(.665, .655)); if (r < .088) { cor = vec3(.02); luzF(cob(r - .046) * .6 + cob(abs(r - .070) - .007)); } else if (r < .108) cromo = 1.; else { cor = vec3(.008) + vec3(.35) * step(.80, fract(p.y * 32.3 - .13)) * step(ax, .535); f0r = .08; } } else if (ax < .60 && p.y > .27 && p.y < .36) { cor = vec3(.004); f0r *= .3; } }
-  if (((p.y > .425 && p.y < .500 && p.z > 2.20) || (p.y > .462 && p.y < .538 && p.z < -2.28)) && ax < .90 && abs(nl.x) < .98) cromo = max(cromo, step(.0, abs(p.z) - 2.28 - .02 * ax));
+  if (p.z > 2.15) { vec2 q = vec2(ax, p.y); float zc = p.z + .09 * ax * ax * ax, dg = cai(q, vec2(0., .655), vec2(.835, .122), .035);
+    if (dg < .004 && zc < 2.399) { float r = length(q - vec2(.665, .655)); if (r < .0865 && nl.z > .2) { cor = vec3(.02); luzF(cob(r - .046) * .6 + cob(abs(r - .070) - .007)); } else if (r < .1065 && ALTO(zc - 2.3385)) cromo = 1.; else if (ALTO(zc - 2.3385) && ax < .533 && abs(p.y - .655) < .100 && abs(fract((p.y - .655) / .031 + .5) - .5) * .031 < .0045) cromo = 1.; else { cor = vec3(.008); f0r = .02; rug = .55; } }
+    else if (nl.z > .2 && ax < .60 && p.y > .27 && p.y < .36) { cor = vec3(.004); f0r *= .3; } }
+  { float a3 = ax * ax * ax; if (caixa3(vec3(ax, p.y, p.z + .09 * a3), vec3(0., .462, 2.415), vec3(.870, .036, .026), .024) < FOLGA || caixa3(vec3(ax, p.y, p.z - .06 * a3), vec3(0., .500, -2.402), vec3(.865, .036, .026), .024) < FOLGA) cromo = 1.; }
   if (gV > 0. && gV < .020 && p.y > .94) cromo = 1.;
 }` },
 
@@ -109,15 +137,15 @@ cunha: { placaY: 0.455, fio: '-218,24 -209,88 -194,90 -172,88 -113,96 -106,99 -9
 void pele(vec3 p, vec3 nl, float ax){
   float v = p.y + p.z * .0544;
   if (nl.y > .6 && nl.z < .02 && p.z < -.66 && p.z > -1.0 && p.y > .95) abre(jan(p.x, p.z, -.915, -.715, -.500, -.520, .500, .520, .03));
-  if (nl.z > .10 && p.z > .02 && p.z < 1.05 && p.y > .715) abre(jan(p.x, p.y, .742, 1.035, -.700, -.530, .700, .530, .04));
+  if (nl.z > .10 && p.z > .02 && p.z < 1.05 && p.y > .715) abre(max(jan(p.x, p.y, .742, 1.035, -.700, -.530, .700, .530, .05), (p.z + .22 * ax * ax - .06 - (1.052 - p.y) * 2.8177) * 1.1 - .010)); // onde o para-lama sobe por cima do vidro, o vidro acaba
   if (abs(nl.x) > .35 && p.y > .80 && p.z < .62 && p.z > -1.1) { abre(jan(p.z, v, .846, 1.012, -.960, -.640, -.420, -.420, .02)); abre(jan(p.z, v, .846, 1.012, -.392, -.392, .470, -.010, .02)); }
   if (abs(nl.x) > .5) { junta = max(corte(p.z + .60 + (p.y - .5) * .25) * fx(.22, .84, p.y), corte(p.z - .640) * fx(.22, .78, p.y)); junta = max(junta, corte(p.y - .222) * fx(-.53, .640, p.z)); { float t = clamp((.70 - p.z) / 1.45, 0., 1.); cor *= mix(1., .10, cob(abs(p.y - .560 - .030 * t) - .100 * t + .002) * step(-.79, p.z) * step(p.z, .70)); } }
-  if (nl.y > .6 && p.z > 1.0) { junta = max(junta, corte(ax - .655) * fx(1.08, 1.98, p.z)); junta = max(junta, corte(p.z - 1.08) * fx(-.655, .655, p.x)); }
+  if (nl.y > .6 && p.z > 1.0) { junta = max(junta, (1. - uSemCapo) * corte(ax - .655) * fx(1.08, 1.98, p.z)); junta = max(junta, (1. - uSemCapo) * corte(p.z - 1.08) * fx(-.655, .655, p.x)); }
   if (nl.y > .5 && p.z < -.93 && ax < .56 && p.z > -1.86) { cor = vec3(.006); rug = .3; }
   if (nl.y > .7 && p.z < -1.86) junta = max(junta, corte(p.z + 1.90) * fx(-.72, .72, p.x));
-  if (nl.z < -.3 && p.z < -2.0) { vec2 q = vec2(ax, p.y); if (cai(q, vec2(0., .690), vec2(.835, .122), .012) < 0.) { cor = vec3(.006); f0r = .05; tubo(min(min(sg(q, vec2(.770, .760), vec2(.185, .710)), sg(q, vec2(.770, .700), vec2(.330, .700))), sg(q, vec2(.770, .640), vec2(.185, .690))), .0085); pisca_(sg(q, vec2(.800, .660), vec2(.800, .740)), p.x); vec2 g = abs(fract(q * vec2(34., 34.)) - .5); em += vec3(.012) * step(.36, max(g.x, g.y)) * step(q.x, .15); }
+  if (nl.z < -.3 && p.z < -2.0) { vec2 q = vec2(ax, p.y); if (cai(q, vec2(0., .690), vec2(.835, .122), .012) < 0.) { cor = vec3(.006); f0r = .05; vec2 g = abs(fract(q * vec2(34., 34.)) - .5); em += vec3(.012) * step(.36, max(g.x, g.y)) * step(q.x, .15); }
     if (ax < .215) placaEm(p, .455); if (p.y < .32) cor = vec3(.008); if (p.y > .33 && p.y < .56 && placa_ < .5) { nomeEm(p.xy, vec2(.545, .520), .140); olhoGato(q, vec2(.735, .395), vec2(.070, .0130)); lentinha(q, p.x, vec2(.370, .395), vec2(.062, .0170)); junta = max(junta, corte(p.y - .352)); } }
-  if (nl.z > .2 && p.z > 1.55 && p.z < 1.66 && p.y > .610 && ax > .45 && ax < .77) { vec2 q = vec2(ax, p.y); cor = vec3(.02); luzF(cob(cai(q, vec2(.545, .660), vec2(.052, .024), .01)) + cob(cai(q, vec2(.675, .660), vec2(.052, .024), .01))); }
+  if (p.z > 1.578 && p.z < 1.66 && p.y > .610 && ax > .34 && ax < .66 && (nl.z > .2 || cai(vec2(ax, p.y), vec2(.500, .673), vec2(.137, .036), .008) < .003)) { vec2 q = vec2(ax, p.y); cor = vec3(.02); luzF(cob(cai(q, vec2(.438, .673), vec2(.052, .024), .01)) + cob(cai(q, vec2(.565, .673), vec2(.052, .024), .01))); }
   if (nl.z > .2 && p.z > 1.95) { if (ax < .60 && p.y > .215 && p.y < .31) { cor = vec3(.005); f0r *= .3; } if (ax > .685 && ax < .81 && p.y > .27 && p.y < .33) em += vec3(1., .42, .04) * .25 * gLan; }
 }` },
 
@@ -128,9 +156,14 @@ void pele(vec3 p, vec3 nl, float ax){
   if (nl.z > .15 && p.z > .1 && p.y > 1.00) abre(jan(p.x, p.y, 1.030, 1.345, -.815, -.660, .815, .660, .05));
   if (abs(nl.x) > .45 && p.y > 1.02 && p.y < 1.36) { abre(jan(p.z, p.y, 1.050, 1.318, -1.340, -.985, -.360, -.360, .03)); abre(jan(p.z, p.y, 1.050, 1.318, -.290, -.290, .720, .200, .03)); }
   if (abs(nl.x) > .5) { junta = max(corte(p.z + .325) * fx(.24, 1.04, p.y), corte(p.z - .860) * fx(.24, 1.0, p.y)); junta = max(junta, corte(p.y - .245) * fx(-1.02, .860, p.z)); junta = max(junta, corte(p.z + 1.17 - .15 * smoothstep(.75, .3, p.y)) * fx(.24, 1.03, p.y)); cromo = max(cromo, max(fx(-.235, -.075, p.z), fx(-1.09, -.93, p.z)) * fx(.862, .884, p.y)); if (abs(p.y - .560) < .015 && ax > .992 && p.z > -.97 && p.z < 1.13) cromo = 1.; }
-  if (nl.y > .6 && p.y < 1.10) { junta = max(junta, corte(ax - .840) * fx(1.10, 2.42, p.z)); junta = max(junta, corte(p.z - 1.100) * fx(-.84, .84, p.x)); junta = max(junta, corte(ax - .80) * fx(-2.60, -1.90, p.z)); junta = max(junta, corte(p.z + 1.895) * fx(-.80, .80, p.x)); }
-  if (nl.z < -.3 && p.z < -2.45) { vec2 q = vec2(ax, p.y); if (cai(q, vec2(0., .800), vec2(.880, .082), .014) < 0.) { cor = vec3(.007); f0r = .05; tubo(min(min(sg(q, vec2(.022, .850), vec2(.822, .850)), sg(q, vec2(.846, .826), vec2(.846, .762))), min(sg(q, vec2(.822, .850), vec2(.846, .826)), sg(q, vec2(.800, .760), vec2(.500, .760)))), .0085); pisca_(sg(q, vec2(.790, .805), vec2(.52, .805)), p.x); } if (p.y > .872 && p.y < .886 && ax < .89) cromo = 1.; if (ax < .215) placaEm(p, .505); if (p.y < .712 && placa_ < .5) { nomeEm(p.xy, vec2(-.610, .668), .150); chaveEm(p.xy, vec2(0., .662), .0130); junta = max(junta, corte(p.y - .622)); if (p.y > .368 && p.y < .398 && ax < .985) { cor = vec3(.012); rug = .45; } if (abs(p.y - .403) < .0055 && ax < .985) cromo = 1.; olhoGato(q, vec2(.800, .320), vec2(.072, .0140)); lentinha(q, p.x, vec2(.480, .505), vec2(.075, .0210)); junta = max(junta, corte(p.y - .285) * step(ax, .9)); } }
-  if (nl.z > .2 && p.z > 2.30) { vec2 q = vec2(ax, p.y); if (ax < .345 && p.y > .54 && p.y < .90) cromo = 1.; if (ax < .300 && p.y > .582 && p.y < .858) { cromo = step(abs(fract(p.x / .0315 + .5) - .5) * .0315, .0048); cor = vec3(.004); }
+  if (nl.y > .6 && p.y < 1.10) { junta = max(junta, (1. - uSemCapo) * corte(ax - .840) * fx(1.10, 2.42, p.z)); junta = max(junta, (1. - uSemCapo) * corte(p.z - 1.100) * fx(-.84, .84, p.x)); junta = max(junta, corte(ax - .80) * fx(-2.60, -1.90, p.z)); junta = max(junta, corte(p.z + 1.895) * fx(-.80, .80, p.x)); }
+  if (nl.z < -.3 && p.z < -2.45) { vec2 q = vec2(ax, p.y); if (cai(q, vec2(0., .800), vec2(.880, .082), .014) < 0.) { cor = vec3(.007); f0r = .05;
+#ifdef LEVE
+    float pk = p.x > 0. ? gPis.y : gPis.x; lenteT(q, vec2(.300, .806), vec2(.100, .054), .010, vec3(.36, .006, .012), vec3(1., 1., 0.)); lenteT(q, vec2(.508, .806), vec2(.100, .054), .010, vec3(.36, .006, .012), vec3(1., 1., 0.)); lenteT(q, vec2(.720, .806), vec2(.100, .054), .010, vec3(.55, .17, .01), vec3(0., 0., pk * 5.));
+#endif
+  } if (p.y > .872 && p.y < .886 && ax < .89) cromo = 1.; if (ax < .215) placaEm(p, .505); if (p.y < .712 && placa_ < .5) { nomeEm(p.xy, vec2(-.610, .668), .150); chaveEm(p.xy, vec2(0., .662), .0130); junta = max(junta, corte(p.y - .622)); if (p.y > .368 && p.y < .398 && ax < .985) { cor = vec3(.012); rug = .45; } if (abs(p.y - .403) < .0055 && ax < .985) cromo = 1.; olhoGato(q, vec2(.800, .320), vec2(.072, .0140)); lentinha(q, p.x, vec2(.480, .505), vec2(.075, .0210)); junta = max(junta, corte(p.y - .285) * step(ax, .9)); } }
+  { float zc = p.z + .11 * ax * ax * ax; if (zc > 2.4985 && caixa3(vec3(ax, p.y, zc), vec3(0., .720, 2.555), vec3(.335, .170, .060), .030) < FOLGA) { cromo = 1.; if (ax < .3015 && p.y > .5805 && p.y < .8595 && zc < 2.6085 + FOLGA) { cromo = step(abs(fract(p.x / .0315 + .5) - .5) * .0315, .0046) * (ALTO(zc - 2.5865) ? 1. : 0.); cor = vec3(.004); f0r = .02; } } }
+  if (nl.z > .2 && p.z > 2.30) { vec2 q = vec2(ax, p.y); 
     if (cai(q, vec2(.650, .730), vec2(.255, .085), .015) < 0.) { cor = vec3(.012); cromo = 0.; float d = min(cai(q, vec2(.530, .730), vec2(.098, .062), .012), cai(q, vec2(.772, .730), vec2(.098, .062), .012)); luzF(cob(abs(d + .014) - .006) + cob(d + .042) * .5); } else if (ax < .66 && p.y > .25 && p.y < .40) { cor = vec3(.005); f0r *= .3; } }
   if (gV > 0. && gV < .016 && p.y > 1.02) cromo = 1.;
 }` }
@@ -173,7 +206,7 @@ void pele(vec3 p, vec3 nl, float ax){
 #endif
   float lod = clamp(log2(max(gW * pm * 1.15, .001)) - .35, 0., 5.); vec3 A = textureLod(tPA, t, lod).rgb, B = textureLod(tPB, t, lod).rgb; gCob = smoothstep(.08, .30, B.r); gPint = 1. - gCob;
 #ifndef LOTE
-  { float l = clamp(log2(max(gW * pm * .575, .001)) - .35, 0., 4.); vec2 r = vec2(textureLod(tPC, vec2(t.x * .5, t.y), l).r, textureLod(tPC, vec2(t.x * .5 + .5, t.y), l).r) * 2.007874 - 1.007874; r *= abs(r); float sx = p.x < 0. ? -1. : 1.;
+  { float l = clamp(log2(max(gW * pm * .575, .001)) - .35, 0., 4.); vec2 r = vec2(textureLod(tPC, vec2(t.x * .5, t.y), l).r, textureLod(tPC, vec2(t.x * .5 + .5, t.y), l).r) * 2.007874 - 1.007874; r *= abs(r); float sx = (p.x < 0. ? -1. : 1.) * smoothstep(.0, .010 + gW, ax); /* no meio do carro a normal passa lisa de um lado para o outro */
     if (v == 0) { vec2 q = nl.yz + r; gNor = vec3(sign(nl.x) * sqrt(max(1. - dot(q, q), .02)), q); } else if (v == 3) { vec2 q = nl.xz + vec2(r.x * sx, r.y); gNor = vec3(q.x, sqrt(max(1. - dot(q, q), .02)), q.y); } else { vec2 q = nl.xy + vec2(r.x * sx, r.y); gNor = vec3(q, sign(nl.z) * sqrt(max(1. - dot(q, q), .02))); }
     gNor = normalize(gNor); gTem = fo < 0 || (v == 0 ? a.x : v == 3 ? a.y : a.z) > .45 ? 1. : 0.; }
 #endif

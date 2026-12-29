@@ -297,7 +297,7 @@ button.noar::after{content:"";position:absolute;right:calc(var(--u)*2.6);top:50%
 window.FINO = window.FINO || {};
 { const p = document.getElementById('palco').style, w = innerWidth, h = innerHeight, t = [...document.querySelectorAll('#carga path')]; let n = 0;
   if (h > w && ('ontouchstart' in window || matchMedia('(pointer:coarse)').matches)) { p.width = h + 'px'; p.height = w + 'px'; p.transform = `translate(${w}px,0) rotate(90deg)`; p.setProperty('--u', w / 100 + 'px'); } else p.setProperty('--u', h / 100 + 'px');
-  FINO.acende = f => t.forEach((q, i) => q.classList.toggle('on', i < Math.round(f * t.length))); FINO.chegou = () => FINO.acende(++n / 36 * .5); }
+  FINO.acende = f => t.forEach((q, i) => q.classList.toggle('on', i < Math.round(f * t.length))); FINO.chegou = () => FINO.acende(++n / 43 * .5); }
 </script>
 <script src="js/gl.js" onload="FINO.chegou()"></script>
 <script src="js/pecas.js" onload="FINO.chegou()"></script>
@@ -310,6 +310,12 @@ window.FINO = window.FINO || {};
 <script src="js/carros.js" onload="FINO.chegou()"></script>
 <script src="js/encaixe.js" onload="FINO.chegou()"></script>
 <script src="js/funilaria.js" onload="FINO.chegou()"></script>
+<script src="js/lanternas.js" onload="FINO.chegou()"></script>
+<script src="js/lentes.js" onload="FINO.chegou()"></script>
+<script src="js/lentes2.js" onload="FINO.chegou()"></script>
+<script src="js/farois.js" onload="FINO.chegou()"></script>
+<script src="js/lentes3.js" onload="FINO.chegou()"></script>
+<script src="js/lentes4.js" onload="FINO.chegou()"></script>
 <script src="js/pele.js" onload="FINO.chegou()"></script>
 <script src="js/lataria.js" onload="FINO.chegou()"></script>
 <script src="js/desenhos.js" onload="FINO.chegou()"></script>
@@ -326,6 +332,7 @@ window.FINO = window.FINO || {};
 <script src="js/regras.js" onload="FINO.chegou()"></script>
 <script src="js/garagem.js" onload="FINO.chegou()"></script>
 <script src="js/oficina.js" onload="FINO.chegou()"></script>
+<script src="js/serve.js" onload="FINO.chegou()"></script>
 <script src="js/faixas.js" onload="FINO.chegou()"></script>
 <script src="js/radio.js" onload="FINO.chegou()"></script>
 <script src="js/som.js" onload="FINO.chegou()"></script>

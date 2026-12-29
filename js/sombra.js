@@ -598,9 +598,6 @@ void main(){
   gLan = uLuz.x; gFre = uLuz.y; gFar = uLuz.z; gPis = uPisca.xy; cor = uPinta; em = vec3(0.); rug = .02; f0r = .045; junta = fosco = cromo = placa_ = 0.; gPl = vec2(0.); gBri = 0.; gPc = 1.;
   bool verso = !gl_FrontFacing && uTipo.y > .5; if (!verso) pele(p, nl, ax);${k === 'frota' ? ' if (gTem > .5) n = normalize(mat3(uM) * gNor);' : ''}
   if (vAm > .001) { vec3 fc = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(fc, V) > 0.) fc = -fc; n = normalize(mix(n, fc, min(vAm * 1.1, .92))); }
-  if (gLente > .02 && uPasse.x < .5) { float b = max(em.r, max(em.g, em.b)); if (uLente.x > .5 && uLente.x < 1.5) { cor = mix(cor, vec3(.40) * (.35 + 1.6 * max(cor.r, .08)), .80 * gLente); em = em * .9 + vec3(.9, .8, .85) * b * .10; } else if (uLente.x > 1.5 && uLente.x < 2.5) cor *= 1. - .84 * gLente; }
-  if (nl.z < -.2 && p.z < uLente.w && uPasse.x < .5) { // lente: cristal, fumê, barra de ponta a ponta, varredura
-    if (uLente.x < .5) {} else if (uLente.x < 1.5) { float b = max(em.r, max(em.g, em.b)); em = em * .85 + vec3(.9, .8, .85) * b * .10; if (abs(cor.r - .0065) < .0008) { cor = vec3(.42); cromo = 1.; } } else if (uLente.x < 2.5) em *= .58; else if (uLente.x < 3.5) tubo(sg(vec2(ax, p.y), vec2(0., uLente.y), vec2(uLente.z, uLente.y)), .0055); else em *= .30 + 1.1 * smoothstep(.0, .5, abs(fract(ax * 1.3 - cam.w * 1.15) - .5) * 2. - .25); }
   if (uPasse.x > .5) { // o vidro: reflete a rua por cima e escurece o que está dentro
     if (verso || gV > 0.) discard; float got = 0., emb = 0., trin = 0.; vec3 n0 = n; if (uLuz.w > .05) n = pingos(p, nl, n, gW, got);
     if (uLuz.w > .05 && nl.z < -.05 && abs(nl.x) < .5) { // vidro de trás: limpador varrendo, vapor nas bordas
@@ -661,6 +658,30 @@ void main(){
 ${k === 'peca' ? '  c *= 1. - .94 * vO;\n' : ''}  c += vec3(1., .93, .84) * gBri * (.030 + cor * .5) * max(gLan, .35) * (placa_ > .5 ? 1. - gPc : 1.);
   o = vec4(c + em, 0.);
 }`.replace(/ESPELHO/g, 'uEspelho').replace(/uAmassa_/g, 'uTrinca').replace('uniform vec4 uPisca;', 'uniform vec4 uPisca; uniform vec4 uEspelho; uniform vec4 uTrinca;')];
+
+// lente de lanterna e de farol: por fora um plástico liso que reflete a rua; por dentro, a folha de relevo diz a que fundura está cada coisa
+S.lente = [VCARRO.replace('layout(location=0) in vec3 aP;', 'layout(location=5) in vec2 aU; out vec2 vU; layout(location=0) in vec3 aP;').replace('vM = aM;', 'vM = aM; vU = aU;'), CAB + AMBIENTE + LATARIA + `
+in vec2 vU; in float vM; uniform sampler2D tLn; uniform sampler2D tLc; uniform sampler2D tLe; uniform mat4 uM; uniform vec4 uFolha; // 1/largura e 1/altura da folha em metros, passos do relevo, lado (-1 atrás, 1 na frente). Farol: os canais são o farol, a luz de presença e a seta
+uniform vec4 uPisca; uniform vec4 uLente; // tipo da lente, varredura
+void main(){
+  prepara(); vec3 n = normalize(vN), nl = normalize(vNL), up = mat3(uM) * vec3(0., 1., 0.); float lx = vL.x < 0. ? -1. : 1., at = uFolha.w; vec3 T = normalize(cross(up, n)) * lx * at, B = normalize(up - n * dot(up, n)); if (dot(n, V) > 0.) discard;
+  if (vAm > .001) { vec3 fc = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(fc, V) > 0.) fc = -fc; n = normalize(mix(n, fc, min(vAm, .8))); }
+  vec2 gx = dFdx(vU), gy = dFdy(vU), tam = vec2(textureSize(tLn, 0)); float lod = max(0., .5 * log2(max(dot(gx * tam, gx * tam), dot(gy * tam, gy * tam)) + 1e-6) - .25); vec3 dp = abs(dFdx(vL)) + abs(dFdy(vL)); float w = min(max(dp.x, max(dp.y, dp.z)) * .8, .05) + .0008;
+  // anda para dentro da lanterna até bater em alguma coisa
+  vec2 u = vU, du = vec2(dot(V, T), dot(V, B)) / max(-dot(V, n), .28) * .060 * uFolha.xy; float NP = uFolha.z, fundo = 0.; if (NP > .5) { float h0 = textureLod(tLn, vU, lod).b, z0 = 0.; if (h0 > .02) for (float i = 1.; i <= 30.; i++) { if (i > NP) break; float z = i / NP, h = textureLod(tLn, vU + du * z, lod).b; if (h <= z) { float a = h0 - z0, b = z - h, t = a / max(a + b, 1e-4); fundo = mix(z0, z, t); break; } h0 = h; z0 = z; fundo = z; } u = vU + du * fundo; }
+  vec4 a = textureLod(tLn, u, lod), c = textureLod(tLc, u, lod), e = textureLod(tLe, u, lod); e *= e * 1.5; vec2 k = a.rg * 2. - 1.; k *= 1. / (1. + lod * .22); vec3 ni = normalize(T * k.x + B * k.y + n * sqrt(max(.04, 1. - dot(k, k)))); float me = c.a, br_ = a.a;
+  // lente trocada na oficina
+  if (at > 0.) {} else if (uLente.x > .5 && uLente.x < 1.5) { float m = max(c.r, max(c.g, c.b)); c.rgb = mix(c.rgb, vec3(m * 1.05 + .03), .88); } else if (uLente.x > 1.5 && uLente.x < 2.5) { c.rgb *= .16; e *= .55; } else if (uLente.x > 3.5) e.xy *= .25 + 1.1 * smoothstep(.0, .5, abs(fract(abs(vL.x) * 1.3 - cam.w * 1.15) - .5) * 2. - .25);
+  // a caixa por dentro: espelho, plástico, sombra
+  float rug = clamp(1.05 - br_ + lod * .10, .02, 1.); vec3 am = ambiente(n) * .75 + ambiente(ni) * .45, r = reflect(V, ni); float volta = 1.; if (dot(r, n) < .02) { r = reflect(r, n); volta = .45; } vec3 es = espelha(r, rug, min(.6, length(fwidth(r)) * .6 + .05 + lod * .06)) * volta;
+  vec3 ci = c.rgb * am * 1.25 * (1. - me * .8) + es * c.rgb * me * 1.05 + es * (.035 + .06 * br_ * br_) * (1. - me); ci *= mix(1., .55, clamp(fundo * 1.6, 0., 1.)); ci += c.rgb * uBat * .10;
+  // luz: cada canal é uma lâmpada
+  float pk = vL.x > 0. ? uPisca.y : uPisca.x, q = e.r * uLuz.x * 3.0 + e.g * max(uLuz.y, 0.) * 7.0; vec3 vm = vec3(1., .014, .036) * q + vec3(1., .42, .30) * .16 * max(q - 1.6, 0.); vm += vec3(1., .33, .02) * e.b * (pk * 7. + .05 * uLuz.x) + vec3(.9, .94, 1.) * e.a * .05 * uLuz.x;
+  if (at > 0.) { float f = uLuz.z; vm = facho.rgb * (e.r * f * mix(8., 1.5, extra.z) + e.g * (.5 * uLuz.x + f * mix(3.2, 1.7, extra.z))) + vec3(1., .36, .03) * e.b * (pk * 7. + .55 * uLuz.x); }
+  // a casca de fora
+  float got = 0.; vec3 n1 = n; if (uLuz.w > .05) n1 = pingos(vL, nl, n, w, got); float nv = clamp(-dot(V, n1), 0., 1.), Fr = .045 + .955 * pow(1. - nv, 5.); vec3 r1 = reflect(V, n1), e1 = espelha(r1, .02, length(fwidth(r1))); if (r1.y < 0.) e1 *= mix(1., .35, smoothstep(0., -.4, r1.y));
+  vec3 o_ = (ci + vm) * (1. - Fr * .9) + e1 * Fr * 1.25 + e1 * got * .08; o_ *= smoothstep(-.1, .28, vL.y); o = vec4(o_, 0.);
+}`];
 
 // peças que servem em qualquer carro
 S.partes = [VCARRO, CAB + AMBIENTE + LATARIA + `
@@ -800,7 +821,7 @@ vec3 placaRua(vec2 q, float h, float w){ // q de 0 a 1
   vec3 c = vec3(.80, .77, .80); vec2 e = min(q, 1. - q) * vec2(.36, .12); if (min(e.x, e.y) < .006) return vec3(.10, .08, .16); if (q.y > .70) { float t = textureLod(tNum, vec2(.02 + .96 * clamp((q.x - .28) / .44, 0., 1.), .02 + .22 * (q.y - .70) / .26), max(0., log2(w * 700.))).r; return mix(c, vec3(.10, .08, .18), t * step(.28, q.x) * step(q.x, .72)); }
   float u = (q.x - .07) / .86 * 5.; int i = int(floor(u)); if (u < 0. || u > 5. || q.y < .07) return c; float n_ = i == 2 ? 10. : floor(fract(h * (i == 0 ? 97.3 : i == 1 ? 193.7 : i == 3 ? 389.1 : 771.9)) * 10.); vec2 g = vec2((n_ + .06 + .88 * fract(u)) / 11., .28 + .70 * (q.y - .07) / .63); float t = textureLod(tNum, g, max(0., log2(w * 700.))).r; return mix(c, vec3(.10, .08, .18), t); }
 #define FAROL vec3(.90, .94, 1.)
-${k === 'frota' ? '#define LOTE\nuniform vec3 uFab;' : ''}
+${k === 'frota' ? '#define LOTE\nuniform vec3 uFab;' : '#define LEVE\n#define uSemCapo 0.'}
 ` + FINO.PELE + (k === 'frota' ? FINO.PELE_FROTA : FINO.CARROS[k].pele) + `
 // por dentro do vidro de trás: o para-brisa claro lá na frente, encosto, cabeça de quem vai, celular aceso no painel ; no vidro, um adesivo
 vec3 cabine(vec3 p, vec3 v, vec4 j, float h, float L, inout float fosca){ // j: base e alto do vidro, meia largura, distância até o banco

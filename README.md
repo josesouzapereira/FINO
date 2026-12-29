@@ -22,6 +22,8 @@ Dá para mudar quase tudo em qualquer um dos 176 carros:
 - **Pintura:** uma cor para cada parte, 26 acabamentos e vinil em até 16 camadas.
 - **Luz e cabine:** farol, lanterna, neon, vidro, bancos, gaiola e som.
 
+Cada carro só mostra as peças que servem nele. Picape tem quebra-mato, esportivo não.
+
 Com pressa, use um kit completo ou o "Na sorte", que monta um carro aleatório.
 
 ## Como jogar
@@ -66,6 +68,8 @@ O rádio só toca pelo servidor. Aberto direto da pasta, o jogo usa uma trilha s
 | `js/garagem.js`, `js/adesivos.js` | Progresso, adesivos e o que abre cada coisa |
 | `js/oficina.js`, `js/bancada.js`, `js/vinil.js` | As opções da oficina, os kits, as bancadas e o vinil em camadas |
 | `js/funilaria.js`, `js/lataria.js`, `js/desenhos.js`, `js/detalhes.js`, `js/encaixe.js`, `js/pele.js` | As peças, fabricadas na medida de cada carro |
+| `js/serve.js` | Quais peças servem em cada tipo de carro |
+| `js/lanternas.js`, `js/lentes*.js`, `js/farois.js` | Os faróis e as lanternas de cada carro |
 | `js/motores.js`, `js/aros.js` | Os motores e as rodas |
 | `js/som.js`, `js/radio.js`, `js/faixas.js` | Os efeitos sintetizados, o rádio e a lista de músicas |
 | `js/tela.js` | Os textos e o toque |
@@ -83,6 +87,7 @@ O rádio só toca pelo servidor. Aberto direto da pasta, o jogo usa uma trilha s
 - A música é o rádio do carro: abafa com a cidade apagada, abre quando ela acende, acelera no turbo e para na batida.
 - A qualidade do desenho sobe e desce sozinha, conforme o aparelho aguenta.
 - Peça de oficina não vem pronta: o jogo mede a malha do carro, molda a peça em cima e serra a lataria que ficou embaixo.
+- Farol e lanterna são peças com refletor, lâmpada e lente, vestidas na curva da lataria de cada carro.
 - Os carros e as marcas são inventados.
 
 ## Créditos

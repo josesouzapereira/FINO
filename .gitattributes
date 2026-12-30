@@ -1,10 +1,10 @@
 * text=auto eol=lf
+casa/*.js -diff linguist-generated
 frota/*.js -diff linguist-generated
 rodas/*.js -diff linguist-generated
 js/aros.js -diff linguist-generated
 js/encaixe.js -diff linguist-generated
 js/malhas*.js -diff linguist-generated
-js/interiores.js -diff linguist-generated
 js/farois.js -diff linguist-generated
 js/frota.js -diff linguist-generated
 letras.css -diff linguist-generated

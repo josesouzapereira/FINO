@@ -14,7 +14,7 @@ F.liga = function (canvas) {
   // brilho em 8 bits cria degraus no escuro: usa meio-float quando o aparelho aceita
   if (meio) {
     const t = gl.createTexture(), f = gl.createFramebuffer();
-    gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, 4, 4);
+    gl.activeTexture(gl.TEXTURE0 + 31); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, 4, 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     G.hdr = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteTexture(t); gl.deleteFramebuffer(f);
@@ -24,40 +24,44 @@ F.liga = function (canvas) {
   G.programa = function (nome, vs, fs) {
     const p = gl.createProgram(), a = peca(gl.VERTEX_SHADER, vs), b = peca(gl.FRAGMENT_SHADER, fs);
     gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p);
-    const P = {p, nome, a, b, u: {}}; G.programas.push(P); return P;
+    const P = {p, nome, a, b, u: {}, nasceu: performance.now()}; G.programas.push(P); return P;
   };
-  // confere tudo de uma vez, depois que a placa já compilou em paralelo
-  G.confere = function (blocos) {
-    for (const P of G.programas) {
+  // a placa compila sozinha, em paralelo: pergunta se já acabou, sem fazer o jogo esperar
+  const paralelo = gl.getExtension('KHR_parallel_shader_compile');
+  G.pronto = P => P.ok || (paralelo ? !!gl.getProgramParameter(P.p, paralelo.COMPLETION_STATUS_KHR) : performance.now() - P.nasceu > 1500);
+  G.apaga = P => { const i = G.programas.indexOf(P); if (i >= 0) G.programas.splice(i, 1); gl.deleteProgram(P.p); gl.deleteShader(P.a); gl.deleteShader(P.b); };
+  // cada folha tem a sua tomada, a mesma em todos os programas: quem já está ligado não liga de novo
+  const tomada = {}, ligado = []; let proxima = 0; const LIVRE = 31;
+  G.livre = (alvo, t) => { gl.activeTexture(gl.TEXTURE0 + LIVRE); gl.bindTexture(alvo, t); };
+  G.confere = function (so) {
+    for (const P of so || G.programas) {
       if (P.ok) continue;
       if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) {
         const erro = P.nome + ': ' + (gl.getShaderInfoLog(P.a) || '') + (gl.getShaderInfoLog(P.b) || '') + (gl.getProgramInfoLog(P.p) || '');
         console.error(erro); throw new Error(erro);
       }
-      gl.useProgram(P.p); let unidade = 0;
+      gl.useProgram(P.p);
       const n = gl.getProgramParameter(P.p, gl.ACTIVE_UNIFORMS);
       for (let i = 0; i < n; i++) {
         const inf = gl.getActiveUniform(P.p, i), l = gl.getUniformLocation(P.p, inf.name);
         if (!l) continue;
         const nm = inf.name.replace(/\[0\]$/, ''); P.u[nm] = l;
-        if (inf.type === gl.SAMPLER_2D || inf.type === gl.SAMPLER_2D_ARRAY) { P.u[nm].unidade = unidade; gl.uniform1i(l, unidade++); }
+        if (inf.type === gl.SAMPLER_2D || inf.type === gl.SAMPLER_2D_ARRAY) { if (tomada[nm] === undefined) tomada[nm] = proxima++; l.unidade = tomada[nm]; gl.uniform1i(l, l.unidade); }
       }
-      for (const nm in blocos) { const ix = gl.getUniformBlockIndex(P.p, nm); if (ix !== gl.INVALID_INDEX) gl.uniformBlockBinding(P.p, ix, blocos[nm]); }
       P.ok = true;
     }
   };
-  G.tex = function (P, nome, t) { const l = P.u[nome]; if (!l) return; gl.activeTexture(gl.TEXTURE0 + l.unidade); gl.bindTexture(gl.TEXTURE_2D, t); };
-
-  G.texA = function (P, nome, t) { const l = P.u[nome]; if (!l) return; gl.activeTexture(gl.TEXTURE0 + l.unidade); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); };
+  G.tex = function (P, nome, t, alvo) { const l = P.u[nome]; if (!l || ligado[l.unidade] === t) return; ligado[l.unidade] = t; gl.activeTexture(gl.TEXTURE0 + l.unidade); gl.bindTexture(alvo || gl.TEXTURE_2D, t); };
+  G.texA = function (P, nome, t) { G.tex(P, nome, t, gl.TEXTURE_2D_ARRAY); };
 
   G.textura = function (w, h, fmt, filtro, repete) {
-    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h);
+    const t = gl.createTexture(); G.livre(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filtro || gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filtro || gl.LINEAR);
     const r = repete ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, r); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, r);
     return t;
   };
   G.imagem = function (fonte, srgb, repete) {
-    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    const t = gl.createTexture(); G.livre(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, fonte);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -100,9 +104,9 @@ F.liga = function (canvas) {
   // malha dos seis da casa aberta em números, para tirar o molde
   G.crua = function (m) { const s = atob(m.d), f = new Float32Array(m.v * 3), e = m.e / 65535, c = i => s.charCodeAt(i); for (let i = 0; i < m.v; i++) for (let k = 0; k < 3; k++) f[i * 3 + k] = m.o[k] + (c(i * 6 + k * 2) | c(i * 6 + k * 2 + 1) << 8) * e; const ix = new Uint16Array(m.t * 3); let p = m.v * 8, alto = 0; for (let i = 0; i < ix.length; i++) { let q = 0, d = 0, x; do { x = c(p++); q |= (x & 127) << d; d += 7; } while (x & 128); ix[i] = alto - q; if (!q) alto++; } const by = new Uint8Array(m.v * 12); for (let i = 0; i < m.v; i++) { for (let k = 0; k < 6; k++) by[i * 12 + k] = c(i * 6 + k); by[i * 12 + 8] = c(m.v * 6 + i * 2); by[i * 12 + 9] = c(m.v * 6 + i * 2 + 1); } return { f, passo: 3, ix, chapa: ix.length, by, bp: 12, u16: true }; };
   // folha pintada do carro: sem virar de ponta-cabeça
-  G.folha = function (img, srgb) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, srgb === 2 ? gl.R8 : srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, srgb === 2 ? gl.RED : gl.RGBA, gl.UNSIGNED_BYTE, img); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+  G.folha = function (img, srgb) { const t = gl.createTexture(); G.livre(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, srgb === 2 ? gl.R8 : srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, srgb === 2 ? gl.RED : gl.RGBA, gl.UNSIGNED_BYTE, img); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
   // folha feita na hora, em bytes
-  G.bytes = function (b, w, h, srgb) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, b); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+  G.bytes = function (b, w, h, srgb) { const t = gl.createTexture(); G.livre(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, b); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
   // cria o VAO de uma malha com um buffer de instâncias opcional: attrs = [[local, tamanho, tipo, normaliza, passo, desloc]]
   G.vao = function (malha, inst, attrsInst, passo) {
     const a = gl.createVertexArray(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, malha.vb);

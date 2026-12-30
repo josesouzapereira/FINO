@@ -45,12 +45,17 @@ F.Cidade = class {
       peca: (nome, x, y, s, giro, sx, sy, sz, cor, lim, forca) => K.push([nome, x, y, s, giro, sx, sy, sz, R(), cor, lim, forca])};
     fn(g); return {n, P, S, H, K, Z, Y};
   }
+  // o trabalho de um quarteirão novo dividido em quadros diferentes: num a fita de luz, noutro o próximo pedaço de rua, bem antes de ele aparecer
+  folga(n) {
+    if (this.modo !== 'rua') return; if (this.fitaDeve) { this.fitaDeve = 0; this.poeFita(n, this.quart); return; }
+    if (this.espera > 0) { this.espera--; return; } const k = n + NA_FRENTE + 1; if (!this.quart.has(k)) this.quart.set(k, this.quarteirao(k));
+  }
   atualiza(s) {
-    const n = Math.floor(s / Q); if (this.pronta === n && this.modo === this.modoPronto) return; this.pronta = n; this.modoPronto = this.modo; const at = this.nAtras || ATRAS;
-    for (const k of [...this.quart.keys()]) if (k < n - at || k > n + NA_FRENTE) this.quart.delete(k);
+    const n = Math.floor(s / Q); if (this.pronta === n && this.modo === this.modoPronto) return this.folga(n); const andou = this.pronta === n - 1 && this.modo === this.modoPronto; this.pronta = n; this.modoPronto = this.modo; const at = this.nAtras || ATRAS;
+    for (const k of [...this.quart.keys()]) if (k < n - at || k > n + NA_FRENTE + 1) this.quart.delete(k);
     this.base = (n - at) * Q; const B = this.base, gl = this.G.gl, lista = [];
     if (this.modo === 'rua') for (let k = n + NA_FRENTE; k >= n - at; k--) { if (!this.quart.has(k)) this.quart.set(k, this.quarteirao(k)); lista.push(this.quart.get(k)); }
-    if (this.modo === 'rua' && this.poeFita) this.poeFita(n, this.quart);
+    if (this.modo === 'rua' && this.poeFita) { if (andou) this.fitaDeve = 1; else { this.fitaDeve = 0; this.poeFita(n, this.quart); } } this.espera = 6;
     const extra = this.extra ? [this.extra] : []; const todos = [...lista, ...extra];
     const enche = (D, itens, fn) => { let i = 0; for (const it of itens) { if (i >= D.max) break; fn(it, i * D.passo / 4, i * D.passo); i++; } D.n = i; if (i) { gl.bindBuffer(gl.ARRAY_BUFFER, D.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, D.u, 0, i * D.passo); } };
     // prédios da frente para trás (a placa descarta o que está escondido); letreiros de trás para a frente
@@ -92,7 +97,7 @@ F.Cidade = class {
       const f2 = N * 8 + o; T[f2 + 1] = b.passo; T[f2 + 3] = v.contra; const f3 = N * 12 + o; T[f3] = v.rio; T[f3 + 1] = b.elevado && si > v.l.ini + 10 && si < v.l.fim - 60 ? 1 : 0;
     }
     this.ultima = ini + N - 1; this.iniFaixa = ini * p;
-    const gl = this.G.gl; gl.bindTexture(gl.TEXTURE_2D, this.tFaixa); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, 4, gl.RGBA, gl.FLOAT, this.faixa);
+    const gl = this.G.gl; this.G.livre(gl.TEXTURE_2D, this.tFaixa); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, 4, gl.RGBA, gl.FLOAT, this.faixa);
   }
   acendeTudo(v) { this.luz.fill(v); this.ondas.length = 0; this.ultima = undefined; }
 };

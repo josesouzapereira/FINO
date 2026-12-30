@@ -64,7 +64,7 @@ O rádio só toca pelo servidor. Aberto direto da pasta, o jogo usa uma trilha s
 | `js/bairros.js`, `js/cidade.js`, `js/lojas.js` | Os bairros, os quarteirões e as lojas |
 | `js/materiais.js`, `js/atlas.js`, `js/fita.js` | Texturas, letreiros e a luz que eles jogam na rua |
 | `js/pecas.js`, `js/pecas2.js`, `js/vida.js` | Poste, ponto, trem, chuva, gente e o que acontece na rua |
-| `js/carros.js`, `js/frota.js`, `js/interiores.js`, `js/malhas*.js` | Ficha, pele, interior e malha dos carros |
+| `js/carros.js`, `js/frota.js`, `js/malhas*.js` | Ficha e pele dos carros, e as malhas que eles dividem: asa, escape, banco e o trânsito comum |
 | `js/garagem.js`, `js/adesivos.js` | Progresso, adesivos e o que abre cada coisa |
 | `js/oficina.js`, `js/bancada.js`, `js/vinil.js` | As opções da oficina, os kits, as bancadas e o vinil em camadas |
 | `js/funilaria.js`, `js/lataria.js`, `js/desenhos.js`, `js/detalhes.js`, `js/encaixe.js`, `js/pele.js` | As peças, fabricadas na medida de cada carro |
@@ -74,7 +74,7 @@ O rádio só toca pelo servidor. Aberto direto da pasta, o jogo usa uma trilha s
 | `js/som.js`, `js/radio.js`, `js/faixas.js` | Os efeitos sintetizados, o rádio e a lista de músicas |
 | `js/tela.js` | Os textos e o toque |
 | `musica/` | As músicas do rádio |
-| `frota/`, `rodas/` | Um arquivo por carro e por roda, baixado só quando aparece |
+| `casa/`, `frota/`, `rodas/` | Um arquivo por carro e por roda, baixado só quando aparece. Em `casa/` ficam os seis carros da aba "Da casa" |
 | `capa.jpg`, `telas.jpg`, `oficina.jpg`, `icone*.png` | Imagem de compartilhamento, telas deste texto e ícones |
 | `licencas/` | Licença da letra japonesa |
 
@@ -85,6 +85,7 @@ O rádio só toca pelo servidor. Aberto direto da pasta, o jogo usa uma trilha s
 - Cada letreiro, vitrine e janela ilumina a calçada, a lataria e quem passa por perto.
 - As texturas da cidade, os letreiros e os efeitos de som são gerados na hora, por código. Não tem foto.
 - A música é o rádio do carro: abafa com a cidade apagada, abre quando ela acende, acelera no turbo e para na batida.
+- A placa de vídeo só faz a conta do que aparece: cada pintura e cada lugar têm um shader sob medida, e a parte do prédio que fica escondida não é pintada.
 - A qualidade do desenho sobe e desce sozinha, conforme o aparelho aguenta.
 - Peça de oficina não vem pronta: o jogo mede a malha do carro, molda a peça em cima e serra a lataria que ficou embaixo.
 - Farol e lanterna são peças com refletor, lâmpada e lente, vestidas na curva da lataria de cada carro.

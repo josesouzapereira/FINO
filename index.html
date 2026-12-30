@@ -24,6 +24,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="stylesheet" href="letras.css">
+<script>{ let c = 'navalha'; try { c = JSON.parse(localStorage.getItem('fino.1')).usa.carro; } catch (e) { } // o carro de quem joga já vem descendo junto com o resto
+if (/^[a-z0-9]+$/.test(c)) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = (/^(navalha|pulga|cacamba|bruta|cunha|barca)$/.test(c) ? 'casa/' : 'frota/') + c + '.js'; document.head.append(l); } }</script>
 <style>
 /* A letra e a tela seguem a mesma regra: tubo aceso ou apagado, e nenhum traço encosta no outro. */
 :root{color-scheme:dark;--a:#a21cff;--b:#ff22c8;--tubo:#fbeaff;--apagado:rgba(236,220,255,.36);--sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
@@ -297,7 +299,7 @@ button.noar::after{content:"";position:absolute;right:calc(var(--u)*2.6);top:50%
 window.FINO = window.FINO || {};
 { const p = document.getElementById('palco').style, w = innerWidth, h = innerHeight, t = [...document.querySelectorAll('#carga path')]; let n = 0;
   if (h > w && ('ontouchstart' in window || matchMedia('(pointer:coarse)').matches)) { p.width = h + 'px'; p.height = w + 'px'; p.transform = `translate(${w}px,0) rotate(90deg)`; p.setProperty('--u', w / 100 + 'px'); } else p.setProperty('--u', h / 100 + 'px');
-  FINO.acende = f => t.forEach((q, i) => q.classList.toggle('on', i < Math.round(f * t.length))); FINO.chegou = () => FINO.acende(++n / 43 * .5); }
+  FINO.acende = f => t.forEach((q, i) => q.classList.toggle('on', i < Math.round(f * t.length))); FINO.chegou = () => FINO.acende(++n / 42 * .5); }
 </script>
 <script src="js/gl.js" onload="FINO.chegou()"></script>
 <script src="js/pecas.js" onload="FINO.chegou()"></script>
@@ -323,7 +325,6 @@ window.FINO = window.FINO || {};
 <script src="js/detalhes.js" onload="FINO.chegou()"></script>
 <script src="js/vinil.js" onload="FINO.chegou()"></script>
 <script src="js/aros.js" onload="FINO.chegou()"></script>
-<script src="js/interiores.js" onload="FINO.chegou()"></script>
 <script src="js/frota.js" onload="FINO.chegou()"></script>
 <script src="js/adesivos.js" onload="FINO.chegou()"></script>
 <script src="js/sombra.js" onload="FINO.chegou()"></script>

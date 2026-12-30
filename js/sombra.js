@@ -4,22 +4,25 @@ window.FINO = window.FINO || {};
 {
 const CAB = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray;
-layout(std140) uniform Quadro {
-  mat4 VP;
-  vec4 cam;    // x, y, s relativo à base das instâncias, tempo
-  vec4 curva;  // curva da rua: x2, x3, y2, y3
-  vec4 tela;   // largura, altura, 1/largura, 1/altura
-  vec4 mundo;  // espelho (1 ou -1), luz da cidade, velocidade m/s, pulso da batida
-  vec4 jog;    // x do carro, distância do carro à câmera, turbo, freio
-  vec4 neon;   // neon de baixo do carro: cor, força
-  vec4 extra;  // s absoluto mod 4096, clarão, garagem, recuo da textura da rua
-  vec4 corA; vec4 corB; vec4 corC; vec4 poste;
-  vec4 facho;  // cor do farol do jogador, detalhe (1 = quartos atrás das janelas)
-  vec4 clima;  // chuva agora, neblina (1 = normal), vento, água correndo na guia
-  vec4 onda;   // último fino: distância de onde saiu, há quanto tempo, força, lado
-  vec4 tras;   // farol de quem ficou para trás: x, distância, força, lampejo
-  vec4 pose;   // velocidade do ar, raspão, detalhe máximo, tempo da batida
-};
+// os números do quadro. Lista simples em vez de bloco: a placa de celular guarda perto da conta, sem ir à memória a cada ponto
+uniform highp vec4 Q_[20];
+#define VP mat4(Q_[0], Q_[1], Q_[2], Q_[3])
+#define cam Q_[4]    // x, y, s relativo à base das instâncias, tempo
+#define curva Q_[5]  // curva da rua: x2, x3, y2, y3
+#define tela Q_[6]   // largura, altura, 1/largura, 1/altura
+#define mundo Q_[7]  // espelho (1 ou -1), luz da cidade, velocidade m/s, pulso da batida
+#define jog Q_[8]    // x do carro, distância do carro à câmera, turbo, freio
+#define neon Q_[9]   // neon de baixo do carro: cor, força
+#define extra Q_[10] // s absoluto mod 4096, clarão, garagem, recuo da textura da rua
+#define corA Q_[11]
+#define corB Q_[12]
+#define corC Q_[13]
+#define poste Q_[14]
+#define facho Q_[15] // cor do farol do jogador, detalhe (1 = quartos atrás das janelas)
+#define clima Q_[16] // chuva agora, neblina (1 = normal), vento, água correndo na guia
+#define onda Q_[17]  // último fino: distância de onde saiu, há quanto tempo, força, lado
+#define tras Q_[18]  // farol de quem ficou para trás: x, distância, força, lampejo
+#define pose Q_[19]  // velocidade do ar, raspão, detalhe máximo, tempo da batida
 uniform sampler2D tFaixa;
 vec4 faixa(float d, float l){ return texture(tFaixa, vec2((d + extra.w) / 576., (l + .5) / 4.)); }
 float q2(float x){ return x * x; }
@@ -99,6 +102,10 @@ vec3 ambienteRua(vec3 P, vec3 R, float rug, float cur, float s, float hw, float 
 }`;
 
 const S = FINO.sombra = {};
+// contas sob medida: a versão da rua não carrega a oficina e a da oficina não carrega a rua. Menos conta junta, menos memória por ponto
+const semTrecho = (t, a) => { const i = t.indexOf(`/*${a}*/`), f = `/*FIM ${a}*/`; return i < 0 ? t : t.slice(0, i) + t.slice(t.indexOf(f) + f.length); };
+const noLugar = (t, ofi) => semTrecho(t, ofi ? 'RUA' : 'OFICINA').replace(/extra\.z > \.5/g, ofi ? 'true' : 'false').replace(/extra\.z < \.5/g, ofi ? 'false' : 'true').replace(/extra\.z/g, ofi ? '1.' : '0.');
+const osDois = nome => { const [v, f] = S[nome]; S[nome] = [v, noLugar(f, 0)]; S[nome + 'G'] = [v, noLugar(f, 1)]; };
 
 // ------------------------------------------------------------------ céu e a cidade lá no fundo
 S.ceu = [CAB + `out vec2 v; void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); v = p; gl_Position = vec4(p * 2. - 1., .99999, 1.); }`,
@@ -138,84 +145,83 @@ void main(){
 // de perto cada janela é um quarto de verdade: o raio do olho entra, bate no fundo, no teto, na estante
 S.predio = [VCAB + `
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN;
-layout(location=2) in vec4 iA; layout(location=3) in vec4 iB; layout(location=4) in vec4 iC; layout(location=5) in vec4 iD; layout(location=6) in vec4 iE;
-out vec3 vL; out vec3 vN; out vec4 vS; out vec3 vT; out vec3 c1; out vec3 c2; out vec3 c3; out vec3 vK; out vec3 vW;
+layout(location=2) in vec4 iA; layout(location=3) in vec4 iB; layout(location=4) in vec4 iC; layout(location=5) in vec4 iD; layout(location=6) in vec4 iE; invariant gl_Position;
+out vec4 vU; out vec4 vS; out vec3 c1; out vec3 c2; out vec3 c3; out vec3 vK; out vec2 vW; // ponto da parede, largura, altura | sorteio, estilo e lado, luz, distância
 void main(){
-  vec3 p = aP * iB.xyz; float d = iA.z + p.z - cam.z; vec3 w = vec3(iA.x + p.x, iA.y + p.y, d); if (mundo.x < 0.) w.y = max(w.y, 0.); vec4 f = faixa(d, 0.);
-  vL = p; vN = aN; vT = iB.xyz; vS = vec4(iA.w, iB.w, f.x, d); c1 = iC.rgb; c2 = iD.rgb; c3 = iE.rgb; vK = vec3(iC.a, f.y, faixa(d, 2.).y); vW = w;
+  vec3 p = aP * iB.xyz; float d = iA.z + p.z - cam.z; vec3 w = vec3(iA.x + p.x, iA.y + p.y, d); if (mundo.x < 0.) w.y = max(w.y, 0.); vec4 f = faixa(d, 0.); bool lado = abs(aN.x) > .5; float larg = lado ? iB.z : iB.x;
+  vU = vec4((lado ? p.z : p.x) + larg * .5, p.y, larg, iB.y); vS = vec4(iA.w, floor(iB.w + .5) + (abs(aN.y) > .5 ? 20. : lado ? 10. : 0.), f.x, d); c1 = iC.rgb; c2 = iD.rgb; c3 = iE.rgb; vK = vec3(iC.a, f.y, faixa(d, 2.).y); vW = w.xy;
   gl_Position = projeta(w);
 }`, CAB + FITA + `
-in vec3 vL; in vec3 vN; in vec4 vS; in vec3 vT; in vec3 c1; in vec3 c2; in vec3 c3; in vec3 vK; in vec3 vW; out vec4 o; uniform sampler2D tRuido; uniform sampler2D tLoja; uniform sampler2DArray tMat; uniform vec4 uSala; // onde ficam as salas na folha
+in vec4 vU; in vec4 vS; in vec3 c1; in vec3 c2; in vec3 c3; in vec3 vK; in vec2 vW; out vec4 o; uniform sampler2D tLoja; uniform sampler2DArray tMat; uniform vec4 uSala; // onde ficam as salas na folha
 vec3 quarto(vec2 f, vec2 ps, vec3 r, vec3 luz, float a, float b, int k, float L, float d){
-  vec3 S = vec3(ps, 3.4 + 1.8 * a), p = vec3(f * ps, 0.), q0 = vec3(r.x < 0. ? -1. : 1., r.y < 0. ? -1. : 1., 1.), ir = q0 / max(abs(r), vec3(.0002));
-  vec3 tt = (vec3(step(0., r.x), step(0., r.y), 1.) * S - p) * ir; float t = min(tt.x, min(tt.y, tt.z)); vec3 q = p + r * t; bool fz = tt.z <= tt.x && tt.z <= tt.y, fy = !fz && tt.y <= tt.x;
-  vec3 lp = vec3(S.x * (.3 + .4 * b), S.y - .15, S.z * .42); float dl = length(q - lp); vec3 al = mix(vec3(.62, .57, .54), vec3(.50, .56, .64), b);
+  vec3 S = vec3(ps, 3.4 + 1.8 * a), p = vec3(f * ps, 0.), tt = (vec3(step(0., r.x), step(0., r.y), 1.) * S - p) * vec3(r.x < 0. ? -1. : 1., r.y < 0. ? -1. : 1., 1.) / max(abs(r), vec3(.0002)); float t = min(tt.x, min(tt.y, tt.z)); bool fz = tt.z <= tt.x && tt.z <= tt.y, fy = !fz && tt.y <= tt.x;
+  float gente = 0., tp = 1.5 / max(r.z, .05); if (tp < t && fract(a * 5.3 + b) > mix(.94, .46, min(L, 1.))) { vec2 g = p.xy + r.xy * tp; float x = g.x - S.x * (.28 + .44 * a) - .10 * sin(cam.w * (.5 + a) + a * 40.); gente = max(step(abs(x), .23 - .07 * smoothstep(1.1, 1.42, g.y)) * step(g.y, 1.42), step(length(vec2(x, g.y - 1.60)), .12)); }
+  vec3 q = p + r * t; vec2 lp = vec2(S.x * (.3 + .4 * b), S.z * .42); float dl = q2(q.x - lp.x) + q2(q.y - S.y + .15) + q2(q.z - lp.y); vec3 c;
   if (!fy) { // fundo e parede do lado: a sala pintada continua na lateral, que é o que se vê de raspão
-    vec2 w = clamp(fz ? q.xy / S.xy : vec2(r.x > 0. ? 1. - q.z / S.z : q.z / S.z, q.y / S.y), vec2(.012), vec2(.988)); al = textureLod(tLoja, uSala.xy + (vec2(float((k & 1023) % 16), 0.) + w) * uSala.zw, clamp(log2(d * .10), 0., 4.)).rgb * (fz ? 1.25 : 1.05); luz = mix(luz, vec3(dot(luz, vec3(.34))), .45); }
-  else if (fy) { vec2 g = abs(fract(q.xz / .6) - .5); al = r.y > 0. ? vec3(.40) * (1. - .45 * step(.465, max(g.x, g.y))) : vec3(.26, .17, .11); }
-  vec3 c = luz * al * 2.0 / (.35 + dl * dl * .75); if (fy && r.y > 0.) { vec2 e = abs(q.xz - lp.xz), e2 = abs(q.xz - lp.xz - vec2(0., 1.25)); c += luz * 5. * (step(e.x, .55) * step(e.y, .09) + step(e2.x, .55) * step(e2.y, .09)); }
-  float tp = 1.5 / max(r.z, .05); if (tp < t && fract(a * 5.3 + b) > mix(.94, .46, min(L, 1.))) { vec3 g = p + r * tp; float x = g.x - S.x * (.28 + .44 * a) - .10 * sin(cam.w * (.5 + a) + a * 40.); float gente = max(step(abs(x), .23 - .07 * smoothstep(1.1, 1.42, g.y)) * step(g.y, 1.42), step(length(vec2(x, g.y - 1.60)), .12)); c *= 1. - .94 * gente; }
-  return c;
+    vec2 w = clamp(fz ? q.xy / S.xy : vec2(r.x > 0. ? 1. - q.z / S.z : q.z / S.z, q.y / S.y), vec2(.012), vec2(.988)); c = textureLod(tLoja, uSala.xy + (vec2(float((k & 1023) % 16), 0.) + w) * uSala.zw, clamp(log2(d * .10), 0., 4.)).rgb * (fz ? 1.25 : 1.05) * mix(luz, vec3(dot(luz, vec3(.34))), .45) * 2.0 / (.35 + dl * .75); }
+  else { vec2 g = abs(fract(q.xz / .6) - .5); c = luz * (r.y > 0. ? vec3(.40) * (1. - .45 * step(.465, max(g.x, g.y))) : vec3(.26, .17, .11)) * 2.0 / (.35 + dl * .75);
+    if (r.y > 0.) { vec2 e = abs(q.xz - lp), e2 = abs(q.xz - lp - vec2(0., 1.25)); c += luz * 5. * (step(e.x, .55) * step(e.y, .09) + step(e2.x, .55) * step(e2.y, .09)); } }
+  return c * (1. - .94 * gente);
 }
 void main(){
-  float est = floor(vS.y + .5), L = vS.z, d = vS.w; int sem = int(vS.x * 8191.); vec3 c = vec3(0.);
-  if (abs(vN.y) < .5) {
-    bool lado = abs(vN.x) > .5; float larg = lado ? vT.z : vT.x; vec2 uv = vec2((lado ? vL.z : vL.x) + larg * .5, vL.y);
+  float est = floor(vS.y + .5), L = vS.z, d = vS.w; vec3 c = vec3(0.);
+  if (est < 15.) {
+    bool lado = est > 5.; if (lado) est -= 10.; vec2 uv = vU.xy;
     vec2 ps = est < .5 ? vec2(2.1, 3.3) : est < 1.5 ? vec2(3.1, 3.) : est < 2.5 ? vec2(1.25, 3.6) : est < 3.5 ? vec2(1.9, 3.3) : vec2(3.4, 3.);
-    vec4 jan = est < .5 ? vec4(.07, .93, .26, .86) : est < 1.5 ? vec4(.20, .80, .30, .84) : est < 2.5 ? vec4(.05, .95, .08, .93) : vec4(.14, .86, .28, .85);
-    float dens = est < .5 ? .42 : est < 1.5 ? .60 : est < 2.5 ? .26 : .40;
-    bool cega = est > 3.5 && !lado;              // empena: parede sem janela virada para quem vem
-    ps.x = larg / max(1., floor(larg / ps.x + .5));
-    vec2 g = uv / ps; ivec2 id = ivec2(floor(g)); vec2 f = fract(g), fw = fwidth(g); if (max(fw.x, fw.y) > 40.) fw = vec2(1.);
-    int k = sem + (lado ? 101 : 0);
-    float h1 = hu(ivec3(id, k)), h2 = hu(ivec3(id.y, k, 7)), h3 = hu(ivec3(id.y, id.x + 77, k));
-    float Lw = mix(.16, 1., clamp(L, 0., 1.2)) * vK.x;
-    float lim = mix(h1, h1 * .32, step(h2, est < 1. ? .20 : .05));
-    float on = smoothstep(lim - .015, lim + .015, dens * Lw);
-    vec2 m0 = smoothstep(jan.xz - fw * .6 - .006, jan.xz + fw * .6 + .006, f), m1 = 1. - smoothstep(jan.yw - fw * .6 - .006, jan.yw + fw * .6 + .006, f);
-    float mask = m0.x * m0.y * m1.x * m1.y;
-    vec3 cj = mix(c1, c2, smoothstep(.55, .72, h3)); cj = mix(cj, vec3(1., .72, .42), step(.93, h3) * .8); cj = mix(vec3(1., .34, .07) * (.35 + .25 * hu(ivec3(int(cam.w * 6.), id.x * 7 + id.y, k))), cj, smoothstep(.10, .30, L));
-    float tv = step(.90, h1 * .5 + h3 * .5) * step(.5, est) * step(est, 1.5); cj = mix(cj, vec3(.30, .5, 1.), tv);
-    float forca = (.20 + 1.05 * h3 * h3) * mix(1., .55 + .6 * hu(ivec3(int(cam.w * 7.), id)), tv);
-    float perto = (1. - smoothstep(.016, .075, max(fw.x, fw.y))) * mundo.x * facho.w; vec3 v = normalize(vW - vec3(cam.xy, 0.));
-    float br = forca * mix(.55, 1.1, f.y); vec3 janela = cj * br;
-    vec2 gx = dFdx(uv), gy = dFdy(uv); if (perto > .01 && mask > .004) {
-      vec3 q = cj * .3; vec3 r = lado ? vec3(v.z, v.y, abs(v.x)) : vec3(v.x, v.y, v.z); vec2 w = (f - jan.xz) / max(jan.yw - jan.xz, vec2(.01));
-      if (on > .004) { q = quarto(f, ps, r, cj, h1, h2, k + id.x * 13 + id.y * 57, L, d) * (.42 + forca * .90);
-      // cortina, persiana e caixilho
-      float t1 = fract(h1 * 7.), cor_ = step(.72, t1) * (step(w.x, .22 * h2 + .05) + step(1. - .20 * h3 - .04, w.x)), per = step(t1, .10) * step(.45 + .4 * h3, w.y); q = mix(q, cj * (.34 + .16 * sin(w.x * 95.)) * forca, clamp(cor_, 0., 1.)); q = mix(q, cj * .42 * forca * (.35 + .65 * step(.35, fract(w.y * 17.))), per);
-      float fo = est < .5 ? 2. : est < 1.5 ? 2. : 1., cx = min(fract(w.x * fo), 1. - fract(w.x * fo)) / fo * (jan.y - jan.x) * ps.x; q *= smoothstep(.015, .035, cx) * smoothstep(.015, .035, min(w.y, 1. - w.y) * (jan.w - jan.z) * ps.y);
-      janela = mix(janela, q, perto); }
-      // vidro reflete o neon do outro lado da rua
-      vec3 R = reflect(v, vN); float F = .06 + .94 * pow(1. - abs(dot(v, vN)), 4.); if (lado && abs(R.x) > .03) { float W = (vK.y + 4.4) * 2. / abs(R.x), y2 = vW.y + R.y * W; c += fita(vW.z + extra.x + R.z * W, y2, R.x, 1.5, L) * step(0., y2) * smoothstep(26., 14., y2) * F * mask * perto * 1.5; }
-    }
-    janela *= on * mask;
-    float med = max(jan.y - jan.x, 0.) * (jan.w - jan.z); vec3 media = mix(c1, c2, .35) * .42 * med * dens * Lw;
-    float lod = smoothstep(.42, 1.15, max(fw.x, fw.y));
-    if (!cega) c += mix(janela, media, lod) * 1.05; else c *= 0.;
-    if (est > 2.5 && est < 3.5) { // coluna de anúncios acesos na quina
-      float a = lado ? uv.x : (vL.x * 1. + larg * .5); float ini = lado ? .5 : larg - 3.4; float u = (a - ini) / 2.7;
-      if (u > 0. && u < 1. && uv.y > 5. && uv.y < vT.y * .86) { vec2 q = vec2(u, uv.y / 2.5); ivec2 pj = ivec2(0, int(floor(q.y))); float hp = hu(ivec3(pj.y, k, 21)), hq = hu(ivec3(pj.y, k, 22));
-        vec3 cp = hp < .3 ? c3 : hp < .55 ? c2 : hp < .8 ? vec3(.85, .8, 1.) : c1; float fy = fract(q.y); float mm = step(.06, fy) * step(fy, .94) * smoothstep(0., .04, u) * smoothstep(1., .96, u);
-        float ti = hp < .4 ? step(.5, fract(u * 3. + fy * 2.)) : hp < .7 ? step(abs(length(vec2((u - .5) * 1.1, fy - .5)) - .28), .09) : step(.42, hu(ivec3(int(u * 5.), int(q.y * 7.), k))); float fino = 1. - smoothstep(.25, 1., fwidth(uv.y) * 2.6);
-        c = cp * mm * mix(.55, .20 + .95 * ti, fino) * 1.5 * smoothstep(hq * .8 - .05, hq * .8 + .05, L + .25 * smoothstep(.12, .4, L) - .06); }
-    }
-    if (est > 1.5 && est < 2.5) { float q = min(uv.x, larg - uv.x); float w = .10 + d * .0007; c += c3 * exp(-q * q / (w * w)) * 2.4 * smoothstep(.05, .5, L) * step(.45, fract(vS.x * 7.3)); }
+    vec3 jan = est < .5 ? vec3(.07, .26, .86) : est < 1.5 ? vec3(.20, .30, .84) : est < 2.5 ? vec3(.05, .08, .93) : vec3(.14, .28, .85);
+    ps.x = vU.z / max(1., floor(vU.z / ps.x + .5));
+    vec4 kp = vec4(.5, .5, .62, .5); float esc = .6, hm = fract(vS.x * 31.), hc = fract(vS.x * 57.3), m = est > 3.5 ? 3. : hm < .42 ? 2. : hm < .86 ? 3. : 4., lod; vec2 fw;
+    { vec2 gx = dFdx(uv), gy = dFdy(uv); fw = (abs(gx) + abs(gy)) / ps; if (max(fw.x, fw.y) > 40.) fw = vec2(1.); lod = smoothstep(.42, 1.15, max(fw.x, fw.y));
+      if (mundo.x > 0. && lod < .985 && pose.z > .5) { float es = m < 2.5 ? 3.2 : m < 3.5 ? 4. : 2.; kp = textureGrad(tMat, vec3(uv / es + hc, m), gx / es, gy / es); vec2 e2 = vec2(.13, .043); esc = textureGrad(tMat, vec3(uv * e2 + vec2(vS.x, 0.), 3.), gx * e2, gy * e2).b; } }
+    vec2 g = uv / ps, f = fract(g);
+    vec2 mb = smoothstep(vec2(jan.x - fw.x * .6 - .006), vec2(jan.x + fw.x * .6 + .006), vec2(f.x, 1. - f.x)); float mx = mb.x * mb.y, mask = mx * smoothstep(jan.y - fw.y * .6 - .006, jan.y + fw.y * .6 + .006, f.y) * (1. - smoothstep(jan.z - fw.y * .6 - .006, jan.z + fw.y * .6 + .006, f.y)), vidrada = mask * (1. - lod);
     // parede: pastilha, reboco ou tijolo de verdade; a luz de cada letreiro escorre pelo relevo dela
-    float vidrada = mask * (1. - lod); if (vidrada < .97) { float y = max(vL.y, 0.), z = vW.z + extra.x, hm = fract(vS.x * 31.), hc = fract(vS.x * 57.3), sd = vW.x > 0. ? 1. : -1.; float m = est > 3.5 ? 3. : hm < .42 ? 2. : hm < .86 ? 3. : 4.;
-      float es = m < 2.5 ? 3.2 : m < 3.5 ? 4. : 2.; vec4 k = vec4(.5, .5, .62, .5); float esc = .6; if (mundo.x > 0. && lod < .985 && pose.z > .5) { k = textureGrad(tMat, vec3(uv / es + hc, m), gx / es, gy / es); vec2 e2 = vec2(.13, .043); esc = textureGrad(tMat, vec3(uv * e2 + vec2(vS.x, 0.), 3.), gx * e2, gy * e2).b; } vec2 rel = (k.rg * 2. - 1.) * (1. - lod);
-      vec3 tom = m > 3.5 ? mix(vec3(.46, .20, .13), vec3(.38, .25, .19), hc) : m < 2.5 ? (hc < .3 ? vec3(.52, .54, .54) : hc < .5 ? vec3(.30, .42, .44) : hc < .7 ? vec3(.50, .40, .30) : hc < .85 ? vec3(.22, .28, .42) : vec3(.44, .26, .24)) : (hc < .35 ? vec3(.44, .42, .40) : hc < .6 ? vec3(.48, .40, .28) : hc < .8 ? vec3(.30, .36, .38) : vec3(.46, .30, .26));
-      float peit = smoothstep(jan.z + .01, jan.z - .20, f.y) * m0.x * m1.x * smoothstep(jan.z - .30, jan.z - .04, f.y); vec3 al = tom * k.b * 1.25 * (.42 + .85 * esc) * (1. - .45 * peit * (1. - lod));
-      vec2 q0 = smoothstep(jan.xz - .035 - fw * .5, jan.xz - .035 + fw * .5 + .004, f), q1 = 1. - smoothstep(jan.yw + .035 - fw * .5, jan.yw + .035 + fw * .5 + .004, f); float moldura = q0.x * q0.y * q1.x * q1.y * (1. - mask) * (1. - lod) * step(est, 3.5); al = mix(al, vec3(.40, .41, .44), moldura * .8);
-      float laje = (1. - smoothstep(.02, .05 + fw.y, abs(f.y - .06))) * (1. - lod), pas = max(vK.z, 8.), dz = (fract(z / pas + .5) - .5) * pas; vec3 lp = poste.rgb * poste.a * exp(-dz * dz * .035) * exp(-q2(max(y - 5.5, 0.) / 5.)) * (lado ? .26 : .10) * clamp(1. + rel.y * 1.5 + rel.x * sign(dz) * .8, .2, 2.4);
+    if (vidrada < .97) { float y = max(uv.y, 0.), z = d + extra.x, sd = vW.x > 0. ? 1. : -1.; vec2 rel = (kp.rg * 2. - 1.) * (1. - lod);
+      vec3 al = m > 3.5 ? mix(vec3(.46, .20, .13), vec3(.38, .25, .19), hc) : m < 2.5 ? (hc < .3 ? vec3(.52, .54, .54) : hc < .5 ? vec3(.30, .42, .44) : hc < .7 ? vec3(.50, .40, .30) : hc < .85 ? vec3(.22, .28, .42) : vec3(.44, .26, .24)) : (hc < .35 ? vec3(.44, .42, .40) : hc < .6 ? vec3(.48, .40, .28) : hc < .8 ? vec3(.30, .36, .38) : vec3(.46, .30, .26));
+      float peit = smoothstep(jan.y + .01, jan.y - .20, f.y) * mx * smoothstep(jan.y - .30, jan.y - .04, f.y); al *= kp.b * 1.25 * (.42 + .85 * esc) * (1. - .45 * peit * (1. - lod));
+      vec2 q0 = smoothstep(jan.xy - .035 - fw * .5, jan.xy - .035 + fw * .5 + .004, f), q1 = 1. - smoothstep(vec2(1. - jan.x, jan.z) + .035 - fw * .5, vec2(1. - jan.x, jan.z) + .035 + fw * .5 + .004, f); al = mix(al, vec3(.40, .41, .44), q0.x * q0.y * q1.x * q1.y * (1. - mask) * (1. - lod) * step(est, 3.5) * .8);
+      float laje = (1. - smoothstep(.02, .05 + fw.y, abs(f.y - .06))) * (1. - lod), pas = max(vK.z, 8.), dz = (fract(z / pas + .5) - .5) * pas; vec3 lp = poste.rgb * poste.a * (exp(-dz * dz * .035) * exp(-q2(max(y - 5.5, 0.) / 5.)) * (lado ? .26 : .10) * clamp(1. + rel.y * 1.5 + rel.x * sign(dz) * .8, .2, 2.4));
       vec3 ne = lado ? fita(z + rel.x * 1.1, vW.y + rel.y * 1.1, sd, 3.3, L) * .34 + (d < 70. ? fita(z, vW.y * .8 + 1., -sd, 5.2, L) * .10 : vec3(0.)) : fita(z - 1.6 + rel.x, vW.y + rel.y, sd, 4.3, L) * .22; ne *= 1. + .9 * (rel.x * .5 + rel.y);
-      vec3 cl = al * (lp * (.15 + .85 * min(L * 1.4, 1.)) + ne + (c3 * .05 * exp(-y / 6.) + (corA.rgb + corB.rgb) * .010) * (.05 + L)) * (1. + 1.0 * laje);
+      c = al * (lp * (.15 + .85 * min(L * 1.4, 1.)) + ne + (c3 * .05 * exp(-y / 6.) + (corA.rgb + corB.rgb) * .010) * (.05 + L)) * (1. + 1.0 * laje);
       // pé da parede molhado: devolve o poste e a vitrine
-      cl += (lp * .5 + ne) * .10 * smoothstep(3.2, .0, y) * k.a * (1. - lod); c += cl * (1. - vidrada * .92); }
+      c += (lp * .5 + ne) * .10 * smoothstep(3.2, .0, y) * kp.a * (1. - lod); c *= 1. - vidrada * .92; }
     c += vec3(.5, .6, 1.) * extra.y * .10 * (lado ? .5 : 1.) * (.6 + .4 * step(.12, f.y));
+    if (est > 1.5 && est < 2.5) { float q = min(uv.x, vU.z - uv.x); float w = .10 + d * .0007; c += c3 * exp(-q * q / (w * w)) * 2.4 * smoothstep(.05, .5, L) * step(.45, fract(vS.x * 7.3)); }
+    int k = int(vS.x * 8191.) + (lado ? 101 : 0); bool livre = est < 3.5 || lado; // empena: parede sem janela virada para quem vem
+    if (est > 2.5 && est < 3.5) { // coluna de anúncios acesos na quina
+      float u = (uv.x - (lado ? .5 : vU.z - 3.4)) / 2.7;
+      if (u > 0. && u < 1. && uv.y > 5. && uv.y < vU.w * .86) { livre = false; vec2 q = vec2(u, uv.y / 2.5); ivec2 pj = ivec2(0, int(floor(q.y))); float hp = hu(ivec3(pj.y, k, 21)), hq = hu(ivec3(pj.y, k, 22));
+        float fy = fract(q.y), mm = step(.06, fy) * step(fy, .94) * smoothstep(0., .04, u) * smoothstep(1., .96, u);
+        float ti = hp < .4 ? step(.5, fract(u * 3. + fy * 2.)) : hp < .7 ? step(abs(length(vec2((u - .5) * 1.1, fy - .5)) - .28), .09) : step(.42, hu(ivec3(int(u * 5.), int(q.y * 7.), k))); float fino = 1. - smoothstep(.25, 1., fw.y * ps.y * 2.6);
+        c += (hp < .3 ? c3 : hp < .55 ? c2 : hp < .8 ? vec3(.85, .8, 1.) : c1) * (mm * mix(.55, .20 + .95 * ti, fino) * 1.5 * smoothstep(hq * .8 - .05, hq * .8 + .05, L + .25 * smoothstep(.12, .4, L) - .06)); }
+    }
+    if (livre) { float dens = (est < .5 ? .42 : est < 1.5 ? .60 : est < 2.5 ? .26 : .40) * (mix(.16, 1., clamp(L, 0., 1.2)) * vK.x);
+      if (lod > 0.) c += mix(c1, c2, .35) * (.42 * (1. - 2. * jan.x) * (jan.z - jan.y) * dens * lod * 1.05);
+      if (vidrada > 0.) { ivec2 id = ivec2(floor(g)); float h1 = hu(ivec3(id, k)), h3 = hu(ivec3(id.y, id.x + 77, k)), h2 = hu(ivec3(id.y, k, 7)), lim = mix(h1, h1 * .32, step(h2, est < 1. ? .20 : .05)), on = smoothstep(lim - .015, lim + .015, dens), perto = (1. - smoothstep(.016, .075, max(fw.x, fw.y))) * mundo.x * facho.w; bool dentro = perto > .01 && mask > .004;
+        vec3 v = vec3(0.); if (dentro) { v = normalize(vec3(vW - cam.xy, d));
+          // vidro reflete o neon do outro lado da rua
+          if (lado) { float F = .06 + .94 * pow(1. - abs(v.x), 4.); if (abs(v.x) > .03) { float W = (vK.y + 4.4) * 2. / abs(v.x), y2 = vW.y + v.y * W; c += fita(d + extra.x + v.z * W, y2, -v.x, 1.5, L) * (step(0., y2) * smoothstep(26., 14., y2) * F * mask * perto * 1.5); } } }
+        if (on > 0.) {
+          vec3 cj = mix(c1, c2, smoothstep(.55, .72, h3)); cj = mix(cj, vec3(1., .72, .42), step(.93, h3) * .8); if (L < .30) cj = mix(vec3(1., .34, .07) * (.35 + .25 * hu(ivec3(int(cam.w * 6.), id.x * 7 + id.y, k))), cj, smoothstep(.10, .30, L));
+          float forca = .20 + 1.05 * h3 * h3; if (est > .5 && est < 1.5 && h1 * .5 + h3 * .5 >= .90) { cj = vec3(.30, .5, 1.); forca *= .55 + .6 * hu(ivec3(int(cam.w * 7.), id)); }
+          vec3 janela = cj * (forca * mix(.55, 1.1, f.y));
+          if (dentro && on > .004) { vec2 w = (f - jan.xy) / vec2(1. - 2. * jan.x, jan.z - jan.y); vec3 q = quarto(f, ps, lado ? vec3(v.z, v.y, abs(v.x)) : v, cj, h1, h2, k + id.x * 13 + id.y * 57, L, d) * (.42 + forca * .90);
+            // cortina, persiana e caixilho
+            float t1 = fract(h1 * 7.), cor_ = step(.72, t1) * (step(w.x, .22 * h2 + .05) + step(1. - .20 * h3 - .04, w.x)), per = step(t1, .10) * step(.45 + .4 * h3, w.y); q = mix(q, cj * (.34 + .16 * sin(w.x * 95.)) * forca, clamp(cor_, 0., 1.)); q = mix(q, cj * .42 * forca * (.35 + .65 * step(.35, fract(w.y * 17.))), per);
+            float fo = est < 1.5 ? 2. : 1., cx = min(fract(w.x * fo), 1. - fract(w.x * fo)) / fo * (1. - 2. * jan.x) * ps.x; q *= smoothstep(.015, .035, cx) * smoothstep(.015, .035, min(w.y, 1. - w.y) * (jan.z - jan.y) * ps.y);
+            janela = mix(janela, q, perto); }
+          c += janela * (on * vidrada * 1.05); } }
+    }
   }
-  o = vec4(teto(ar(c, vW, L)), 1.);
+  o = vec4(teto(ar(c, vec3(vW, d), L)), 1.);
 }`];
+
+// só o volume dos prédios, sem cor: passa antes, e a conta da parede e das salas fica para o que aparece mesmo
+S.vulto = [VCAB + `
+layout(location=0) in vec3 aP; layout(location=2) in vec4 iA; layout(location=3) in vec4 iB; invariant gl_Position;
+void main(){ vec3 p = aP * iB.xyz; float d = iA.z + p.z - cam.z; vec3 w = vec3(iA.x + p.x, iA.y + p.y, d); if (mundo.x < 0.) w.y = max(w.y, 0.); gl_Position = projeta(w); }`,
+`#version 300 es
+precision mediump float; out vec4 o; void main(){ o = vec4(0.); }`];
 
 // ------------------------------------------------------------------ letreiros, vitrines e placas
 S.painel = [VCAB + `
@@ -276,7 +282,7 @@ void main(){
   float L = vS.y, d = vS.z; vec3 n = normalize(vN), c;
   if (vC.a > .004) { float on = acende(L, vS.w, vS.x); c = vC.rgb * vK * vC.a * 9. * (on * (1. + .18 * mundo.w * L) + .010); if (vC.a < .55 && vC.a > .45) { float z = vW.z + extra.x, a = hu(ivec3(int(floor(z / 1.2)), int(vS.x * 99.), 7)), em_ = abs(fract(z / 1.2) - .5) * 1.2; c *= mix(1., (.62 + .5 * a) * mix(.25, 1., smoothstep(.0, .05, .6 - em_)), 1. - smoothstep(30., 90., d)); } c += vec3(1.) * vC.a * smoothstep(.55, 1., vC.a) * on * .9; vec3 v = normalize(vW - vec3(cam.xy, 0.)); c *= mix(1., .35 + .75 * clamp(-dot(v, n), 0., 1.), step(vC.a, .4)); if (vC.a < .05) { // acrílico e vidro iluminados por dentro: mais claro embaixo, com a rua refletida em cima
       if (dot(v, n) > 0.) n = -n; float hw = faixa(d, 0.).y, z = vW.z + extra.x; vec3 r = reflect(v, n); float f = pow(1. - clamp(-dot(v, n), 0., 1.), 4.), W = (sign(r.x) * (hw + 4.2) - vW.x) / (abs(r.x) < .05 ? .05 * sign(r.x + 1e-5) : r.x), y2 = vW.y + r.y * W; c = c * (1.15 - .95 * n.y) + fita(z + r.z * W, y2, r.x, 2., L) * step(0., y2) * smoothstep(26., 12., y2) * (.10 + .8 * f); } }
-  else {
+  else { /*RUA*/
     vec3 v = normalize(vW - vec3(cam.xy, 0.)), b = vC.rgb * vK, an = abs(n); float z = vW.z + extra.x, y = vW.y; vec4 f0 = faixa(d, 0.); float hw = f0.y, pas = max(faixa(d, 2.).y, 8.), perto = 1. - smoothstep(16., 70., d);
     // a matéria entra pelo lado que a peça mostra
     vec2 u = an.y > .6 ? vec2(vW.x, z) : an.x > .5 ? vec2(z, y) : vW.xy; vec2 ux = dFdx(u), uy = dFdy(u); vec4 k = vec4(.5, .5, .62, .25); if (d < 74. && pose.z > .5) k = textureGrad(tMat, vec3(u / uPec.y, uPec.x), ux / uPec.y, uy / uPec.y); vec2 rel = (k.rg * 2. - 1.) * perto * (uPec.x > 6.5 && uPec.x < 7.5 ? .45 - .35 * k.a : 1.); n = normalize(n + (an.y > .6 ? vec3(rel.x, 0., rel.y) : an.x > .5 ? vec3(0., rel.y, rel.x) : vec3(rel, 0.)) * .55); b *= .50 + .95 * k.b; if (uPec.x > 6.5) b = mix(b, vec3(.14, .055, .02), k.a * .7 * smoothstep(1.6, .0, y));
@@ -301,7 +307,7 @@ void main(){
         c = al * lt + (poste.rgb * lu * .40 + corA.rgb * exp(-q2((yb - 1.03) / .22)) * .34) * t.a * br * (.2 + .8 * L) * (.12 + .9 * f) + al * facho.rgb * (far + farolTras(vW) * .3) * .35 + em;
       } else c += b * lt * .8;
     }
-  }
+  /*FIM RUA*/ }
   /*OFICINA*/
   if (extra.z > .5 && vC.a <= .004) { vec3 p = vec3(vW.x, vW.y, vW.z - jog.y), al = vC.rgb * vK, v = normalize(vW - vec3(cam.xy, 0.)); n = normalize(vN); if (dot(n, v) > 0.) n = -n; vec3 an = abs(n); bool par = abs(al.r - .2) + abs(al.g - .2) + abs(al.b - .2) < .012;
     if (al.r > .85 && al.g < .1 && al.b > .85) { // a rua lá fora, vista pelo vão do portão: os letreiros de verdade, com chuva na frente
@@ -317,9 +323,10 @@ void main(){
     vec2 e = max(abs(vec2(p.x, p.y - 1.4)) - vec2(2.0, .8), 0.); lz += corA.rgb * .80 * exp(-length(vec3(e, p.z + 9.05)) * .95) * .74 + corA.rgb * vec3(1., .7, 1.2) * .85 * smoothstep(-8.2, -8.9, p.z) * exp(-abs(p.x) * .16) * smoothstep(1.3, .2, p.y); vec2 e2 = max(abs(vec2(p.x, p.y - .7)) - vec2(2.6, .6), 0.); lz += fita(460. + p.x, 3., 1., 5., .95) * .55 * exp(-length(vec3(e2, 9.4 - p.z)) * .55) * max(n.z * .6 + .5, .1) * 1.6;
     vec3 r = reflect(v, n); vec3 esp = vec3(0.); if (r.y > .05) { float q = (3.02 - p.y) / r.y; vec2 h = p.xz + r.xz * q; float ls = .10 + q * .10; for (int i = 0; i < 4; i++) { float a = (h.x + 2.55 - 1.7 * float(i)) / ls; esp += vec3(.92, .95, 1.08) * exp(-a * a) * step(abs(h.y), 3.9); } esp *= (par ? .015 : .05 + uPec.w) * (.10 / ls) * 2.5; }
     o = vec4(teto(al * lz * ao + esp), 1.); return; }
-  /*FIM*/
+  /*FIM OFICINA*/
   o = vec4(teto(ar(c, vW, L)), 1.);
 }`];
+osDois('peca');
 
 // ------------------------------------------------------------------ halos de luz
 S.brilho = [VCAB + `
@@ -350,101 +357,112 @@ vec4 largado(vec2 p, float chance){ vec2 c = floor(p); vec2 f = fract(p) - .5; i
   if (k < .85) { vec2 e = abs(q) - vec2(.105, .15); float m = step(max(e.x, e.y), 0.); return vec4(vec3(.62, .60, .55) * (1. - .55 * step(.5, fract(q.y * 26.)) * step(abs(q.x), .08)), m * .95); }
   vec2 e = abs(q) - vec2(.05, .05); return vec4(k < .92 ? vec3(.5, .04, .04) : vec3(.05, .22, .45), step(max(e.x, e.y), 0.)); }
 void main(){
-  float x = vR.x, d = vR.y, s = d + extra.x; vec4 f0 = faixa(d, 0.), f1 = faixa(d, 1.), f2 = faixa(d, 2.), f3 = faixa(d, 3.);
-  float L = f0.x, hw = f0.y, nf = f0.z, agua = f0.w, tun = f1.w, contra = f2.w, rio = f3.x, elev = f3.y, pas = max(f2.y, 4.); vec2 uv = gl_FragCoord.xy * tela.zw;
-  float fora = abs(x) - hw; if (elev > .5 && fora > .75) discard;
-  float dist = length(vec2(d, cam.y)), ang = cam.y / dist, vel = clamp(mundo.z / 60., 0., 1.5), aa = fwidth(x) * .8 + .004, as = fwidth(s) * .8 + .004, rua_ = step(extra.z, .5), perto = 1. - smoothstep(12., 46., d);
-  // matéria: brita de perto, a mesma brita girada para não repetir, e a rua em escala grande
-  vec4 g1 = texture(tMat, vec3(vec2(x, s) / 1.6, 0.)), g2 = g1, gm = texture(tMat, vec3(vec2(x, s) / 16., 1.)); vec3 r1 = texture(tRuido, vec2(x * .41, s * (6. / 1024.))).rgb, r4 = texture(tRuido, vec2(x * 1.9, s * (24. / 1024.))).rgb;
-  if (pose.z > .5) g2 = texture(tMat, vec3(vec2(x * .83 + s * .56, s * .83 - x * .56) / 3.7, 0.));
-  vec2 nb = ((g1.rg * 2. - 1.) + (g2.rg * 2. - 1.) * .6) * (1. - smoothstep(20., 90., d) * .7);
-  float granula = clamp(g1.a * .75 + g2.a * .45, 0., 1.), pedra = g1.b * .65 + g2.b * .35;
-  float fl = (2. * hw - 1.2) / max(nf, 1.), u = (x + hw - .6) / fl, k = floor(u + .5), dl = (u - k) * fl, cf = (fract(u) - .5) * fl; // distância à linha e ao centro da faixa
-  // trilha dos pneus: mais lisa, junta água; remendos: retângulos de outro asfalto
-  float trilha = exp(-q2((abs(cf) - .74) / .30)) * step(fora, -.5) * rua_;
-  float ks = floor(s / 16.); int ir = int(ks) & 255; float hr = hu(ivec3(ir, int(floor(u)), 41)); vec2 qr = vec2(cf - (hr - .5) * .8, s - ks * 16. - 8.), er = vec2(.55 + .8 * fract(hr * 7.), 1.2 + 5. * fract(hr * 13.)); vec2 br = er - abs(qr);
-  float rem = step(hr, .30) * smoothstep(-aa, aa, br.x) * smoothstep(-as, as, br.y) * step(fora, -.4) * rua_, solda = step(hr, .30) * exp(-q2(min(br.x, br.y) / (.022 + aa))) * step(-.1, min(br.x, br.y)) * step(fora, -.4) * rua_;
-  // a água enche o que é fundo: onda do piso, trilha e vão entre as pedras
-  float fundo = gm.r - trilha * .055 + rem * .03 + (granula - .4) * .05 + (r4.r - .5) * .05, nivel = mix(.30, .515, clamp(agua, 0., 1.2)), poca = smoothstep(-.012, .050, nivel - fundo) * step(.02, agua);
-  float guia_ = smoothstep(-.62, -.06, fora) * step(fora, .02) * (1. - elev) * (1. - tun) * rua_ * (1. - step(.5, rio) * step(x, 0.)); // sarjeta: a água corre encostada na guia
-  float corre = 0.; if (guia_ > .01) { vec2 q = vec2(fora * 2.6, s * .55 + cam.w * 1.35); corre = texture(tRuido, q * vec2(.35, .11)).r; float w2 = texture(tRuido, q * vec2(.9, .23) + .3).g; float an = guia_ * clamp(clima.w, 0., 1.); poca = mix(poca, 1., an * smoothstep(.30, .55, corre + .25)); nb = mix(nb, vec2(w2 - .5, corre - .5) * 1.1, an); }
-  // o reflexo: nítido na poça, esticado e riscado no asfalto áspero
-  vec2 tr = (nb * vec2(.0070, .030) + vec2(r4.g - .5, r4.r - .5) * vec2(.008, .044)) * (1. - poca * .84) * smoothstep(.0, 9., d + 3.);
-  float ond = sin(s * 1.7 + x * 2.3 + cam.w * 2.) * .0012 * poca; tr += ond; float crista = 0.;
-  float ch = clamp(clima.x, 0., 1.4), pg = (1. - smoothstep(9., 30., d)) * step(0., d) * (1. - tun) * rua_ * agua * facho.w * min(ch * 1.6, 1.); if (pg > .01) { vec3 p1 = pingo(vec2(x, s) * 2.6, cam.w * 1.7, 3), p2 = pingo(vec2(x, s) * 4.3 + 7.3, cam.w * 2.1, 27); tr += (p1.xy + p2.xy * .6) * .012 * pg * (.25 + .75 * poca); crista = (p1.z + p2.z * .6) * pg * (.3 + .7 * poca); }
-  bool noRio = rio > .5 && x < -hw - 1.6; if (noRio) { vec2 w1 = texture(tMat, vec3(vec2(x + cam.w * .5, s) / 9., 8.)).rg - .5, w2 = texture(tMat, vec3(vec2(x - cam.w * .8, s + cam.w * .4) / 3.1, 8.)).rg - .5; tr = vec2(w1.x * .020 + w2.x * .014, w1.y * .11 + w2.y * .06); poca = .55; crista = 0.; }
-  vec3 nit = texture(tEsp, uv + tr * .35).rgb, bor = texture(tBor, uv + tr).rgb;
-  float risco = mix(.30 + 1.25 * r4.r * r4.r * 2., .12 + 2.6 * r1.r * r1.r, clamp(vel * .75, 0., .85));
-  vec3 refl = mix(bor * risco * (.50 + 1.05 * granula) * (1.05 + .25 * trilha - .25 * rem), nit * 1.05, poca * .68) * (1. + crista * .9);
-  // pedra molhada acesa: cada grão claro pega o letreiro inteiro
-  refl += bor * smoothstep(.62, .95, pedra) * granula * perto * (1. - poca) * 1.15;
-  float fre = mix(1., .34, smoothstep(.02, .42, ang)); fre = mix(fre, 1., poca * .25);
-  float molh = mix(.16, 1., min(agua, 1.)); vec3 c = refl * fre * molh * .92;
-  // óleo na poça: arco-íris fino, só onde a mancha e a água se encontram
-  float fase = gm.a * 9. + gm.r * 5. + ang * 3. + (r1.b - .5) * .35, oleo = .62 * smoothstep(.68, .82, gm.a) * poca * perto * rua_ * step(.05, 1. - tun) * (1. - smoothstep(.16, .42, fwidth(gm.a * 9. + gm.r * 5.))); if (oleo > .01) { vec3 iris = .5 + .5 * cos(6.2832 * (fase + vec3(0., .33, .67))); c *= mix(vec3(1.), .35 + 1.45 * iris, oleo * .75); c += iris * dot(bor, vec3(.33)) * oleo * .20; }
-  float tri = gm.b * perto * rua_ * (1. - rem);
-  // luz direta: bairro, vitrine dos dois lados, poste, farol
-  float seco = 1. - .42 * clamp(agua, 0., 1.); vec3 base = vec3(.010 + .060 * pedra * pedra * (.4 + .8 * granula)) * (.75 + .5 * gm.a) * (1. - .40 * rem) * (1. - .75 * tri) * mix(1.5, 1., clamp(agua, 0., 1.)) * (1. - .35 * poca);
-  vec3 ve = vVe, vd = vVd; float le = max(hw + 4.2 + x, .3), ld = max(hw + 4.2 - x, .3); vec3 vaza = (ve / (1. + le * le * .055) + vd / (1. + ld * ld * .055)) * (1. - tun);
-  float dz2 = (fract(s / pas + .5) - .5) * pas, xl = tun > .5 ? 1.7 : max(hw - 1.05, 1.); vec3 lamp = poste.rgb * poste.a * (.12 + .60 * exp(-dz2 * dz2 * .035) * (exp(-q2(x - xl) * .07) + exp(-q2(x + xl) * .07)));
-  vec3 luz = (corA.rgb * .34 + corB.rgb * .18) * (.03 + .30 * L) + vaza * .55 + lamp * (.25 + .75 * L); luz *= rua_;
-  float dx = x - jog.x - (d - jog.y) * uCarro.x, dz = d - jog.y - 2.1, lgf = 1.25 + max(dz, 0.) * .17;
-  // dois fachos com recorte em cima, como farol de verdade; a luz rasante levanta cada pedra
-  float fa = exp(-q2((dx - .55) / lgf)) + exp(-q2((dx + .55) / lgf)); float farol = smoothstep(0., 5., dz) * fa * .62 * exp(-max(dz, 0.) / 34.) * (1. - uCarro.w), rasa = clamp(.62 - nb.y * 2.1, .06, 2.4);
-  luz += facho.rgb * farol * 2.9 * mix(1., rasa, .85 * (1. - poca * .7));
-  if (tras.z + tras.w > .01 && d > tras.y) { float ft = farolTras(vec3(x, 0., d)), ks_ = (d - tras.y) / max(jog.y - tras.y, .5), xs = tras.x + (jog.x - tras.x) * ks_, som = smoothstep(-.05, .30, abs(x - xs) - .86 * ks_); som = mix(1., som, step(jog.y - 2.2, d)); luz += facho.rgb * ft * 1.9 * som * mix(1., rasa, .8); c += bor * facho.rgb * ft * .10 * som; }
-  c += base * luz * 1.15; c *= 1. - solda * .55 * perto; c += facho.rgb * crista * farol * .05;
-  float pint = 0.; vec3 cp = vec3(.60, .58, .66);
-  if (extra.z < .5) {
-    // tinta: gasta nas pedras altas, rachada, com microesfera que devolve o farol
-    float gasto = smoothstep(.10, .55, .72 - gm.r * .55 + r4.b * .22) * (1. - .55 * smoothstep(.55, .95, granula) * perto) * (1. - .85 * tri);
-    float inteiro = 1. - smoothstep(.03, .10, abs(nf - floor(nf + .5))); float dentro = step(.5, k) * step(k, nf - .5);
-    float cent = contra * step(abs(k * 2. - nf), .1);
+  float x = vR.x, d = vR.y, s = d + extra.x; vec4 f0 = faixa(d, 0.); vec2 f3 = faixa(d, 3.).xy; float L = f0.x, hw = f0.y, nf = f0.z, agua = f0.w, fora = abs(x) - hw, elev = f3.y; if (elev > .5 && fora > .75) discard;
+  vec2 gx = dFdx(vR.xy), gy = dFdy(vR.xy); float aa = (abs(gx.x) + abs(gy.x)) * .8 + .004, as = (abs(gx.y) + abs(gy.y)) * .8 + .004, perto = 1. - smoothstep(12., 46., d), tun = faixa(d, 1.).w; vec2 f2 = faixa(d, 2.).yw;
+  bool noRio = f3.x > .5 && x < 0. && fora > 1.6; float cal = smoothstep(.0, .06, fora) * (1. - elev); if (f3.x > .5 && x < 0.) cal *= 1. - smoothstep(1.5, 1.7, fora);
+  bool pista = cal < 1. && !noRio;
+  // ---- luz direta: bairro, vitrine dos dois lados, poste
+  float dz2 = (fract(s / max(f2.x, 4.) + .5) - .5) * max(f2.x, 4.), xl = tun > .5 ? 1.7 : max(hw - 1.05, 1.), le = max(hw + 4.2 + x, .3), ld = max(hw + 4.2 - x, .3);
+  vec3 luz = (corA.rgb * .34 + corB.rgb * .18) * (.03 + .30 * L) + (vVe / (1. + le * le * .055) + vVd / (1. + ld * ld * .055)) * ((1. - tun) * .55) + poste.rgb * (poste.a * (.12 + .60 * exp(-dz2 * dz2 * .035) * (exp(-q2(x - xl) * .07) + exp(-q2(x + xl) * .07))) * (.25 + .75 * L));
+  // dois fachos com recorte em cima, como farol de verdade
+  float dx = x - jog.x - (d - jog.y) * uCarro.x, dz = d - jog.y - 2.1, lgf = 1.25 + max(dz, 0.) * .17, farol = smoothstep(0., 5., dz) * (exp(-q2((dx - .55) / lgf)) + exp(-q2((dx + .55) / lgf))) * .62 * exp(-max(dz, 0.) / 34.) * (1. - uCarro.w), ft = 0.;
+  if (tras.z + tras.w > .01 && d > tras.y) { float ks_ = (d - tras.y) / max(jog.y - tras.y, .5), som = smoothstep(-.05, .30, abs(x - tras.x - (jog.x - tras.x) * ks_) - .86 * ks_); ft = farolTras(vec3(x, 0., d)) * mix(1., som, step(jog.y - 2.2, d)); }
+  // anéis da chuva na poça
+  uint an_ = 0u; float anz = 0.; { float pg = (1. - smoothstep(9., 30., d)) * step(0., d) * (1. - tun) * agua * facho.w * min(clamp(clima.x, 0., 1.4) * 1.6, 1.); if (pista && pg > .01) { vec3 anel = (pingo(vec2(x, s) * 2.6, cam.w * 1.7, 3) + pingo(vec2(x, s) * 4.3 + 7.3, cam.w * 2.1, 27) * .6) * pg; an_ = packHalf2x16(anel.xy); anz = anel.z; } }
+  // ---- o que está em cima do asfalto: tinta, tampa, folha, borracha
+  float fl = (2. * hw - 1.2) / max(nf, 1.), u = (x + hw - .6) / fl, cf = (fract(u) - .5) * fl; // tamanho da faixa e distância ao centro dela
+  uint q0_ = 0u, q1_ = 0u, q2_ = 0u, q3_ = 0u, q4_ = 0u, q5_ = 0u;
+  if (pista) { float pint = 0., amar = 0., tacha = 0., cent = 0., tampa = 0., relt = 0., aro = 0., risca = 0.; vec4 lixo = vec4(0.);
+    float k = floor(u + .5), dl = (u - k) * fl, inteiro = 1. - smoothstep(.03, .10, abs(nf - floor(nf + .5))), dentro = step(.5, k) * step(k, nf - .5) * inteiro; cent = f2.y * step(abs(k * 2. - nf), .1);
     float trac = 1. - smoothstep(.36, .37, fract(s / 16.)); trac = mix(trac, .36, smoothstep(90., 200., d));
-    pint = linha(dl, .065, aa) * trac * dentro * inteiro * (1. - cent);
-    float dup = (linha(dl - .13, .055, aa) + linha(dl + .13, .055, aa)) * cent * inteiro; pint += dup; cp = mix(cp, vec3(.95, .55, .08), clamp(dup, 0., 1.));
-    pint += linha(abs(x) - hw + .38, .07, aa) * step(abs(x), hw);
+    float dup = (linha(dl - .13, .055, aa) + linha(dl + .13, .055, aa)) * cent * inteiro; amar = clamp(dup, 0., 1.);
+    pint = linha(dl, .065, aa) * trac * dentro * (1. - cent) + dup + linha(fora + .38, .07, aa) * step(fora, 0.);
     // o que está escrito no chão: uma palavra a cada 64 m, esticada como tinta de rua
-    { float kp = floor(s / 64.); int ip = int(kp) & 63; float hp = hu(ivec3(ip, 3, 7)), fx_ = floor(hu(ivec3(ip, 5, 1)) * nf); if (contra > .5) fx_ = max(fx_, 2.);
-      vec2 q = vec2((x - (-hw + .6 + fl * (fx_ + .5))) / 2.5 + .5, (s - kp * 64. - 20.) / 10.); vec2 gx = dFdx(q), gy = dFdy(q);
-      if (hp < .74 && inteiro > .5 && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { float id = floor(hu(ivec3(ip, 9, 2)) * 8.); vec2 cel = vec2(mod(id, 4.), floor(id * .25)), e = vec2(.25, .5); pint += textureGrad(tChao, (cel + q) * e, gx * e, gy * e).r * .95; } }
+    if (inteiro > .5) { float kp = floor(s / 64.); int ip = int(kp) & 63; float py = (s - kp * 64. - 20.) / 10.; if (py > 0. && py < 1. && hu(ivec3(ip, 3, 7)) < .74) { float fx_ = floor(hu(ivec3(ip, 5, 1)) * nf); if (f2.y > .5) fx_ = max(fx_, 2.); vec2 q = vec2((x - (-hw + .6 + fl * (fx_ + .5))) / 2.5 + .5, py);
+      if (q.x > 0. && q.x < 1.) { float id = floor(hu(ivec3(ip, 9, 2)) * 8.); vec2 e = vec2(.25, .5), m = e / vec2(2.5, 10.); pint += textureGrad(tChao, (vec2(mod(id, 4.), floor(id * .25)) + q) * e, gx * m, gy * m).r * .95; } } }
     // faixa de pedestre e linha de parar
-    for (int i = 0; i < 4; i++) { float z = d - uZebra[i]; if (abs(z) < 5.) { float corp = smoothstep(-as, as, 1.9 - abs(z)) * step(abs(x), hw - .7); pint = max(pint, corp * smoothstep(-aa, aa, .26 - abs(fract(x / 1.04) - .5) * 1.04)); pint = max(pint, smoothstep(-as, as, .2 - abs(z + 3.2)) * step(abs(x), hw - .6)); } }
-    pint = min(pint, 1.) * gasto;
-    // tachão refletivo: acende no farol
-    float tc = exp(-q2(abs(fract(s / 16. + .32) - .5) * 16.) * 26. / (1. + max(d, 0.) * .10)) * exp(-dl * dl * 160. / (1. + max(d, 0.) * .16)) * dentro * inteiro; c += mix(vec3(1., .95, .85), vec3(1., .5, .06), cent) * tc * (farol * 5. + .05 * L) ;
-    c = mix(c, c * .62 + bor * .10 * molh, pint * .55); c += cp * pint * (luz * .19 * (.75 + .5 * granula) + facho.rgb * farol * .55 * (.4 + 1.2 * step(.80, r4.b * .6 + g1.b * .4)) + .010 + .030 * L);
+    { vec4 z4 = abs(vec4(d) - uZebra); if (min(min(z4.x, z4.y), min(z4.z, z4.w)) < 5.) for (int i = 0; i < 4; i++) { float z = d - uZebra[i]; if (abs(z) < 5.) { float corp = smoothstep(-as, as, 1.9 - abs(z)) * step(fora, -.7); pint = max(pint, max(corp * smoothstep(-aa, aa, .26 - abs(fract(x / 1.04) - .5) * 1.04), smoothstep(-as, as, .2 - abs(z + 3.2)) * step(fora, -.6))); } } }
+    tacha = exp(-q2(abs(fract(s / 16. + .32) - .5) * 16.) * 26. / (1. + max(d, 0.) * .10)) * exp(-dl * dl * 160. / (1. + max(d, 0.) * .16)) * dentro;
     // marca de freada: dois riscos de borracha que somem devagar
-    { float kf = floor(s / 96.); int jf = int(kf) & 127; float hf = hu(ivec3(jf, 21, 3)); if (hf < .62) { float t = (s - kf * 96. - 10.) / (14. + 26. * hf), xf = -hw + 1.6 + (2. * hw - 3.2) * fract(hf * 17.) + 1.1 * sin(t * 1.9 + hf * 9.) * t; float m = step(0., t) * step(t, 1.) * smoothstep(0., .12, t) * smoothstep(1., .55, t); c *= 1. - .50 * m * (linha(x - xf - .74, .09, aa) + linha(x - xf + .74, .09, aa)) * (.55 + .45 * granula); } }
+    { float kf = floor(s / 96.); int jf = int(kf) & 127; float hf = hu(ivec3(jf, 21, 3)), t = (s - kf * 96. - 10.) / (14. + 26. * hf); if (hf < .62 && t > 0. && t < 1.) { float xf = x + hw - 1.6 - (2. * hw - 3.2) * fract(hf * 17.) - 1.1 * sin(t * 1.9 + hf * 9.) * t; risca = smoothstep(0., .12, t) * smoothstep(1., .55, t) * (linha(xf - .74, .09, aa) + linha(xf + .74, .09, aa)) * .5; } }
     // tampa de bueiro
-    { float kb = floor(s / 32.); int ib = int(kb) & 127; float hb = hu(ivec3(ib, 77, 5)); vec2 q = vec2(cf, s - kb * 32. - 6. - 20. * hb); float r = length(q); if (floor(u) == floor(hb * 7. - floor(hb * 7. / max(nf, 1.)) * nf) && r < .5 && fora < -.5) { float tam = 1. - smoothstep(.33 - aa, .33 + aa, r), aro = exp(-q2((r - .345) / (.02 + aa))), an2 = atan(q.y, q.x); vec2 gr = abs(fract(q * 11.) - .5); float rel = mix(smoothstep(.2, .3, max(gr.x, gr.y)), smoothstep(.35, .5, abs(fract(an2 * 2.546) - .5) * 2.), step(.20, r)); rel *= 1. - .8 * exp(-q2((r - .20) / (.012 + aa))); c = mix(c, nit * (.32 + .50 * rel) + base * luz * 2.2 * rel, tam * .92); c *= 1. - aro * .75; } }
+    { float kb = floor(s / 32.); int ib = int(kb) & 127; float hb = hu(ivec3(ib, 77, 5)); vec2 q = vec2(cf, s - kb * 32. - 6. - 20. * hb); float r = length(q); if (r < .5 && fora < -.5 && floor(u) == floor(hb * 7. - floor(hb * 7. / max(nf, 1.)) * nf)) { vec2 gr = abs(fract(q * 11.) - .5); relt = mix(smoothstep(.2, .3, max(gr.x, gr.y)), smoothstep(.35, .5, abs(fract(atan(q.y, q.x) * 2.546) - .5) * 2.), step(.20, r)); relt *= 1. - .8 * exp(-q2((r - .20) / (.012 + aa))); tampa = 1. - smoothstep(.33 - aa, .33 + aa, r); aro = exp(-q2((r - .345) / (.02 + aa))) * .75; } }
     // folha e papel: juntam na sarjeta e no meio-fio
-    if (d < 34. && d > -6. && pose.z > .5) { float ch2 = mix(.030, .34, smoothstep(-1.3, -.1, fora) * step(fora, .5)) + .10 * smoothstep(.2, 1.2, fora); vec4 lx = largado(vec2(x, s) * 2.3, ch2 * (1. - tun) * (1. - elev * .7)); float m = lx.a * (1. - smoothstep(20., 34., d)); c = mix(c, lx.rgb * (luz * .34 + .006) + bor * .14 * molh, m * .92); }
-    // calçada: guia com relevo, pedrinha com desenho, piso tátil e grelha
-    float cal = smoothstep(.0, .06, fora) * (1. - elev); if (rio > .5 && x < 0.) cal *= 1. - smoothstep(1.5, 1.7, fora);
-    if (cal > .001) { float guia = smoothstep(.0, .03, fora) * (1. - smoothstep(.20, .24, fora)); vec4 kc = texture(tMat, vec3(vec2(x, s) / 2.4, 5.)), kg = texture(tMat, vec3(vec2(x, s) / 4., 3.)); vec2 nc = (kc.rg * 2. - 1.) * perto; float tatil = smoothstep(-aa, aa, .17 - abs(fora - 2.0)); vec2 gt = fract(vec2(fora - 1.83, s) / .068) - .5; float bol = 1. - smoothstep(.20, .34, length(gt));
-      float alb = mix(kc.b, .55 + .35 * kg.b, guia); vec3 perna = texture(tBor, uv + nc * vec2(.010, .040)).rgb; float junta = 1. - kc.a * (1. - guia);
-      vec3 cc = perna * mix(.62, .34, alb) * molh * (1. - .5 * junta * perto) + vec3(.030 + .26 * alb * alb) * luz * (.8 + nc.y * .8) + guia * (luz * .05 + bor * .10) * (1. - step(.5, fract(s / 1.0)) * .0); float jg = 1. - smoothstep(.006, .02 + as, abs(fract(s) - .5) * 1. - 0.) * 1.; cc *= 1. - .6 * guia * (1. - smoothstep(.0, .02 + as, abs(fract(s + .5) - .5)));
-      cc = mix(cc, perna * .30 + vec3(.62, .40, .03) * luz * .16 * (.5 + .7 * bol * perto), tatil * (1. - tun)); float sob = smoothstep(4.6, 3.2, fora); cc *= .45 + .55 * sob; c = mix(c, cc, cal); }
-    // grelha de bueiro na sarjeta, a cada 32 m
-    if (elev < .5 && tun < .5 && !noRio) { vec2 q = vec2(fora + .28, (fract(s / 32. + .23) - .5) * 32.); vec2 e = vec2(.23, .46) - abs(q); if (min(e.x, e.y) > 0.) { float bar = smoothstep(.2, .3, abs(fract(q.y * 9.) - .5)) * step(.03, min(e.x, e.y)); c = mix(vec3(.002), nit * .5 + base * luz * 2., 1. - bar * (1. - smoothstep(24., 60., d))); } }
-    if (noRio) { vec4 w = texture(tMat, vec3(vec2(x + cam.w * .6, s) / 6., 8.)); c = refl * .95 + corA.rgb * .004 + bor * .35 * smoothstep(.58, .72, w.b); }
-    c *= mix(1., .55 + .45 * smoothstep(-.9, 0., -abs(x) + hw + 1.), tun);
-    // reflexo vermelho do freio e do escape
-    float atr = exp(-q2((x - jog.x) / .85)) * exp(-q2((d - jog.y + 3.4) / 1.5)); c += vec3(1., .02, .04) * atr * (.012 + .10 * jog.w + .16 * jog.z) * (.5 + granula) * (1. - uCarro.w);
-  } else { // piso da oficina: epóxi liso, vaga pintada, risco de pneu e mancha de óleo
-    vec2 q = vec2(x, d - jog.y); float vag = linha(abs(q.x) - 1.75, .045, aa) * step(abs(q.y), 3.1) + linha(q.y + 3.1, .045, fwidth(d) + .004) * step(abs(q.x), 1.75); vec4 kp = texture(tMat, vec3(q / 7.3, 3.)), km = texture(tMat, vec3(q / 11. + .2, 1.)); vec2 on = (texture(tRuido, q * .045).rg - .5) * vec2(.004, .010); float lg = clamp(length(q) * .10, 0., 1.);
-    vec3 n1 = vec3(0.); for (int i = 0; i < 5; i++) { float a = float(i) * 1.2566 + 1., r = (.0011 + .0030 * lg); n1 += texture(tEsp, uv + on + vec2(cos(a), sin(a)) * r).rgb; } n1 = n1 * .16 + texture(tEsp, uv + on).rgb * .20; vec3 b1 = texture(tBor, uv + on).rgb;
-    float man = smoothstep(.60, .74, km.a), pol = .72 + .45 * kp.b; vec2 jt = abs(fract(q / 3.05 + .5) - .5) * 3.05; float junta = 1. - smoothstep(.006, .018 + aa, min(jt.x, jt.y));
-    c = mix(b1, n1, .78) * (.15 + .52 * (1. - smoothstep(.1, .8, ang))) * pol * (1. + .35 * man) + vec3(.026, .025, .034) * (.35 + .9 * kp.b) * exp(-length(q) * .16) * (1. - .6 * man);
-    float zeb = step(.5, fract((q.x + q.y) * 1.6)) * linha(abs(q.x) - 5.55, .11, aa) * step(abs(q.y), 8.4); c += vec3(.55, .32, .02) * zeb * .05; c += vec3(.5, .5, .56) * vag * .11 * (.55 + .7 * kp.b); c *= 1. - .6 * junta; float pn = (linha(q.x - .78, .10, aa) + linha(q.x + .78, .10, aa)) * smoothstep(8., 2., abs(q.y)); c *= 1. - .22 * pn * (.5 + kp.b); c *= exp(-max(length(q) - 6., 0.) * .16);
+    if (d < 34. && d > -6. && pose.z > .5) { lixo = largado(vec2(x, s) * 2.3, (mix(.030, .34, smoothstep(-1.3, -.1, fora) * step(fora, .5)) + .10 * smoothstep(.2, 1.2, fora)) * (1. - tun) * (1. - elev * .7)); lixo.a *= (1. - smoothstep(20., 34., d)) * .92; }
+    q0_ = packUnorm2x16(vec2(pint, amar)); q1_ = packUnorm2x16(vec2(tacha, cent)); q2_ = packUnorm2x16(vec2(tampa, relt)); q3_ = packUnorm2x16(vec2(aro, risca)); q4_ = packUnorm2x16(lixo.rg); q5_ = packUnorm2x16(lixo.ba);
   }
+  float molh = mix(.16, 1., min(agua, 1.)), ang = cam.y / length(vec2(d, cam.y)), granula = .4, poca = 0.; vec2 uv = gl_FragCoord.xy * tela.zw; vec3 c = vec3(0.);
+  if (cal < 1.) {
+    // matéria: brita de perto, a mesma brita girada para não repetir, e a rua em escala grande
+    vec2 r1 = texture(tRuido, vec2(x * .41, s * (6. / 1024.))).rb, nb; vec3 r4 = texture(tRuido, vec2(x * 1.9, s * (24. / 1024.))).rgb; float pedra, brilho;
+    { vec4 g1 = texture(tMat, vec3(vec2(x, s) / 1.6, 0.)), g2 = g1; if (pose.z > .5) g2 = texture(tMat, vec3(vec2(x * .83 + s * .56, s * .83 - x * .56) / 3.7, 0.));
+      nb = ((g1.rg * 2. - 1.) + (g2.rg * 2. - 1.) * .6) * (1. - smoothstep(20., 90., d) * .7); granula = clamp(g1.a * .75 + g2.a * .45, 0., 1.); pedra = g1.b * .65 + g2.b * .35; brilho = step(.80, r4.b * .6 + g1.b * .4); }
+    vec3 gm = texture(tMat, vec3(vec2(x, s) / 16., 1.)).rba; float gmw = fwidth(gm.z * 9. + gm.x * 5.);
+    // trilha dos pneus: mais lisa, junta água; remendos: retângulos de outro asfalto
+    float trilha = exp(-q2((abs(cf) - .74) / .30)) * step(fora, -.5), rem = 0., solda = 0.;
+    { float ks = floor(s / 16.); int ir = int(ks) & 255; float hr = hu(ivec3(ir, int(floor(u)), 41)); if (hr < .30 && fora < -.4) { vec2 br = vec2(.55 + .8 * fract(hr * 7.), 1.2 + 5. * fract(hr * 13.)) - abs(vec2(cf - (hr - .5) * .8, s - ks * 16. - 8.)); rem = smoothstep(-aa, aa, br.x) * smoothstep(-as, as, br.y); float mb = min(br.x, br.y); solda = exp(-q2(mb / (.022 + aa))) * step(-.1, mb) * .55 * perto; } }
+    // a água enche o que é fundo: onda do piso, trilha e vão entre as pedras
+    poca = smoothstep(-.012, .050, mix(.30, .515, clamp(agua, 0., 1.2)) - (gm.x - trilha * .055 + rem * .03 + (granula - .4) * .05 + (r4.r - .5) * .05)) * step(.02, agua);
+    float guia_ = smoothstep(-.62, -.06, fora) * step(fora, .02) * (1. - elev) * (1. - tun) * (1. - step(.5, f3.x) * step(x, 0.)); // sarjeta: a água corre encostada na guia
+    if (guia_ > .01) { vec2 q = vec2(fora * 2.6, s * .55 + cam.w * 1.35); float corre = texture(tRuido, q * vec2(.35, .11)).r, w2 = texture(tRuido, q * vec2(.9, .23) + .3).g, an = guia_ * clamp(clima.w, 0., 1.); poca = mix(poca, 1., an * smoothstep(.30, .55, corre + .25)); nb = mix(nb, vec2(w2 - .5, corre - .5) * 1.1, an); }
+    // o reflexo: nítido na poça, esticado e riscado no asfalto áspero
+    vec2 tr = (nb * vec2(.0070, .030) + (r4.gr - .5) * vec2(.008, .044)) * (1. - poca * .84) * smoothstep(.0, 9., d + 3.) + sin(s * 1.7 + x * 2.3 + cam.w * 2.) * .0012 * poca; float crista = 0.;
+    tr += unpackHalf2x16(an_) * (.012 * (.25 + .75 * poca)); crista = anz * (.3 + .7 * poca);
+    if (noRio) { vec2 w1 = texture(tMat, vec3(vec2(x + cam.w * .5, s) / 9., 8.)).rg - .5, w2 = texture(tMat, vec3(vec2(x - cam.w * .8, s + cam.w * .4) / 3.1, 8.)).rg - .5; tr = vec2(w1.x * .020 + w2.x * .014, w1.y * .11 + w2.y * .06); poca = .55; crista = 0.; }
+    vec3 nit = texture(tEsp, uv + tr * .35).rgb, bor = texture(tBor, uv + tr).rgb;
+    float risco = mix(.30 + 1.25 * r4.r * r4.r * 2., .12 + 2.6 * r1.r * r1.r, clamp(mundo.z / 60. * .75, 0., .85));
+    c = mix(bor * (risco * (.50 + 1.05 * granula) * (1.05 + .25 * trilha - .25 * rem)), nit * 1.05, poca * .68) * (1. + crista * .9) + bor * (smoothstep(.62, .95, pedra) * granula * perto * (1. - poca) * 1.15); // pedra molhada acesa: cada grão claro pega o letreiro inteiro
+    if (noRio) { float w = texture(tMat, vec3(vec2(x + cam.w * .6, s) / 6., 8.)).b; c = c * .95 + corA.rgb * .004 + bor * (.35 * smoothstep(.58, .72, w)); }
+    else {
+      c *= mix(mix(1., .34, smoothstep(.02, .42, ang)), 1., poca * .25) * molh * .92;
+      // óleo na poça: arco-íris fino, só onde a mancha e a água se encontram
+      float oleo = .62 * smoothstep(.68, .82, gm.z) * poca * perto * step(.05, 1. - tun) * (1. - smoothstep(.16, .42, gmw)); if (oleo > .01) { vec3 iris = .5 + .5 * cos(6.2832 * (gm.z * 9. + gm.x * 5. + ang * 3. + (r1.y - .5) * .35 + vec3(0., .33, .67))); c *= mix(vec3(1.), .35 + 1.45 * iris, oleo * .75); c += iris * (dot(bor, vec3(.33)) * oleo * .20); }
+      float tri = gm.y * perto * (1. - rem), rasa = clamp(.62 - nb.y * 2.1, .06, 2.4), base = (.010 + .060 * pedra * pedra * (.4 + .8 * granula)) * (.75 + .5 * gm.z) * (1. - .40 * rem) * (1. - .75 * tri) * mix(1.5, 1., clamp(agua, 0., 1.)) * (1. - .35 * poca);
+      // a luz rasante levanta cada pedra
+      vec3 lz = luz + facho.rgb * (farol * 2.9 * mix(1., rasa, .85 * (1. - poca * .7)) + ft * 1.9 * mix(1., rasa, .8)); c += bor * facho.rgb * (ft * .10);
+      c += lz * (base * 1.15); c *= 1. - solda; c += facho.rgb * (crista * farol * .05);
+      // tachão refletivo: acende no farol
+      { vec2 e = unpackUnorm2x16(q1_); c += mix(vec3(1., .95, .85), vec3(1., .5, .06), e.y) * (e.x * (farol * 5. + .05 * L)); }
+      // tinta: gasta nas pedras altas, rachada, com microesfera que devolve o farol
+      if (q0_ != 0u) { vec2 e = unpackUnorm2x16(q0_); float pint = e.x * smoothstep(.10, .55, .72 - gm.x * .55 + r4.b * .22) * (1. - .55 * smoothstep(.55, .95, granula) * perto) * (1. - .85 * tri);
+        c = mix(c, c * .62 + bor * (.10 * molh), pint * .55); c += mix(vec3(.60, .58, .66), vec3(.95, .55, .08), e.y) * pint * (lz * (.19 * (.75 + .5 * granula)) + facho.rgb * (farol * .55 * (.4 + 1.2 * brilho)) + .010 + .030 * L); }
+      { vec2 e = unpackUnorm2x16(q3_), t = unpackUnorm2x16(q2_); c *= 1. - e.y * (.55 + .45 * granula); c = mix(c, nit * (.32 + .50 * t.y) + lz * (base * 2.2 * t.y), t.x * .92) * (1. - e.x); }
+      if (q5_ != 0u) { vec2 e = unpackUnorm2x16(q4_), t = unpackUnorm2x16(q5_); c = mix(c, vec3(e, t.x) * (lz * .34 + .006) + bor * (.14 * molh), t.y); }
+      // grelha de bueiro na sarjeta, a cada 32 m
+      if (elev < .5 && tun < .5) { vec2 q = vec2(fora + .28, (fract(s / 32. + .23) - .5) * 32.), e = vec2(.23, .46) - abs(q); float b = min(e.x, e.y); if (b > 0.) c = mix(vec3(.002), nit * .5 + lz * (base * 2.), 1. - smoothstep(.2, .3, abs(fract(q.y * 9.) - .5)) * step(.03, b) * (1. - smoothstep(24., 60., d))); } }
+  }
+  // calçada: guia com relevo, pedrinha com desenho, piso tátil e grelha
+  if (cal > .001 && !noRio) { float guia = smoothstep(.0, .03, fora) * (1. - smoothstep(.20, .24, fora)); vec4 kc = texture(tMat, vec3(vec2(x, s) / 2.4, 5.)); float kg = texture(tMat, vec3(vec2(x, s) / 4., 3.)).b; vec2 nc = (kc.rg * 2. - 1.) * perto;
+    vec3 lz = luz + facho.rgb * (farol * 2.9 * mix(1., clamp(.62 - nc.y * 2.1, .06, 2.4), .85) + ft * 1.9 * mix(1., clamp(.62 - nc.y * 2.1, .06, 2.4), .8));
+    float alb = mix(kc.b, .55 + .35 * kg, guia), junta = 1. - kc.a * (1. - guia); vec3 perna = texture(tBor, uv + nc * vec2(.010, .040)).rgb;
+    vec3 cc = perna * (mix(.62, .34, alb) * molh * (1. - .5 * junta * perto) + guia * .10) + lz * ((.030 + .26 * alb * alb) * (.8 + nc.y * .8) + guia * .05); cc *= 1. - .6 * guia * (1. - smoothstep(.0, .02 + as, abs(fract(s + .5) - .5)));
+    float tatil = smoothstep(-aa, aa, .17 - abs(fora - 2.0)) * (1. - tun); if (tatil > 0.) { float bol = 1. - smoothstep(.20, .34, length(fract(vec2(fora - 1.83, s) / .068) - .5)); cc = mix(cc, perna * .30 + vec3(.62, .40, .03) * lz * (.16 * (.5 + .7 * bol * perto)), tatil); }
+    cc *= .45 + .55 * smoothstep(4.6, 3.2, fora); c = mix(c, cc, cal); }
+  c *= mix(1., .55 + .45 * smoothstep(-.9, 0., 1. - fora), tun);
+  // reflexo vermelho do freio e do escape
+  c += vec3(1., .02, .04) * (exp(-q2((x - jog.x) / .85)) * exp(-q2((d - jog.y + 3.4) / 1.5)) * (.012 + .10 * jog.w + .16 * jog.z) * (.5 + granula) * (1. - uCarro.w));
   // neon de baixo: retângulo do carro, luz caindo rápido
   { float cs = cos(uCarro.x), sn = sin(uCarro.x); vec2 q = vec2(x - jog.x, d - jog.y); q = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs); vec2 e = abs(q) - vec2(.72, 1.95) * vec2(max(uCarro.y, .5), max(uCarro.z, .5)); float sd = length(max(e, 0.)) + min(max(e.x, e.y), 0.);
-    float g = exp(-max(sd, 0.) * 3.6) * .42 + exp(-abs(sd) * 13.) * .95; c += neon.rgb * neon.a * g * (.40 + 1.0 * mix(granula, .5, extra.z)) * (.35 + .65 * poca + .25); }
-  c = mix(f1.rgb * .72 * (.30 + .70 * L), c, extra.z > .5 ? 1. : nevoa(d));
-  c += vec3(.5, .6, 1.) * extra.y * .05;
-  o = vec4(teto(c), 1.);
+    c += neon.rgb * (neon.a * (exp(-max(sd, 0.) * 3.6) * .42 + exp(-abs(sd) * 13.) * .95) * (.40 + granula) * (.60 + .65 * poca)); }
+  c = mix(faixa(d, 1.).rgb * (.72 * (.30 + .70 * L)), c, nevoa(d));
+  o = vec4(teto(c + vec3(.5, .6, 1.) * (extra.y * .05)), 1.);
+}`];
+S.ruaG = [S.rua[0], CAB + `
+in vec3 vR; out vec4 o; uniform sampler2D tEsp; uniform sampler2D tBor; uniform sampler2D tRuido; uniform sampler2DArray tMat; uniform vec4 uCarro;
+float linha(float x, float w, float a){ return 1. - smoothstep(w - a * .5, w + a, abs(x)); }
+void main(){ // piso da oficina: epóxi liso, vaga pintada, risco de pneu e mancha de óleo
+  float x = vR.x, d = vR.y, s = d + extra.x, agua = faixa(d, 0.).w, ang = cam.y / length(vec2(d, cam.y)), aa = fwidth(x) * .8 + .004; vec2 uv = gl_FragCoord.xy * tela.zw; vec3 c;
+  vec4 g1 = texture(tMat, vec3(vec2(x, s) / 1.6, 0.)), g2 = g1; if (pose.z > .5) g2 = texture(tMat, vec3(vec2(x * .83 + s * .56, s * .83 - x * .56) / 3.7, 0.));
+  float granula = clamp(g1.a * .75 + g2.a * .45, 0., 1.), fundo = texture(tMat, vec3(vec2(x, s) / 16., 1.)).r + (granula - .4) * .05 + (texture(tRuido, vec2(x * 1.9, s * (24. / 1024.))).r - .5) * .05, poca = smoothstep(-.012, .050, mix(.30, .515, clamp(agua, 0., 1.2)) - fundo) * step(.02, agua);
+  vec2 q = vec2(x, d - jog.y); float vag = linha(abs(q.x) - 1.75, .045, aa) * step(abs(q.y), 3.1) + linha(q.y + 3.1, .045, fwidth(d) + .004) * step(abs(q.x), 1.75); vec4 kp = texture(tMat, vec3(q / 7.3, 3.)), km = texture(tMat, vec3(q / 11. + .2, 1.)); vec2 on = (texture(tRuido, q * .045).rg - .5) * vec2(.004, .010); float lg = clamp(length(q) * .10, 0., 1.);
+  vec3 n1 = vec3(0.); for (int i = 0; i < 5; i++) { float a = float(i) * 1.2566 + 1., r = (.0011 + .0030 * lg); n1 += texture(tEsp, uv + on + vec2(cos(a), sin(a)) * r).rgb; } n1 = n1 * .16 + texture(tEsp, uv + on).rgb * .20; vec3 b1 = texture(tBor, uv + on).rgb;
+  float man = smoothstep(.60, .74, km.a), pol = .72 + .45 * kp.b; vec2 jt = abs(fract(q / 3.05 + .5) - .5) * 3.05; float junta = 1. - smoothstep(.006, .018 + aa, min(jt.x, jt.y));
+  c = mix(b1, n1, .78) * (.15 + .52 * (1. - smoothstep(.1, .8, ang))) * pol * (1. + .35 * man) + vec3(.026, .025, .034) * (.35 + .9 * kp.b) * exp(-length(q) * .16) * (1. - .6 * man);
+  float zeb = step(.5, fract((q.x + q.y) * 1.6)) * linha(abs(q.x) - 5.55, .11, aa) * step(abs(q.y), 8.4); c += vec3(.55, .32, .02) * zeb * .05; c += vec3(.5, .5, .56) * vag * .11 * (.55 + .7 * kp.b); c *= 1. - .6 * junta; float pn = (linha(q.x - .78, .10, aa) + linha(q.x + .78, .10, aa)) * smoothstep(8., 2., abs(q.y)); c *= 1. - .22 * pn * (.5 + kp.b); c *= exp(-max(length(q) - 6., 0.) * .16);
+  // neon de baixo: retângulo do carro, luz caindo rápido
+  { float cs = cos(uCarro.x), sn = sin(uCarro.x); vec2 q = vec2(x - jog.x, d - jog.y); q = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs); vec2 e = abs(q) - vec2(.72, 1.95) * vec2(max(uCarro.y, .5), max(uCarro.z, .5)); float sd = length(max(e, 0.)) + min(max(e.x, e.y), 0.);
+    float g = exp(-max(sd, 0.) * 3.6) * .42 + exp(-abs(sd) * 13.) * .95; c += neon.rgb * neon.a * g * (.40 + 1.0 * .5) * (.35 + .65 * poca + .25); }
+  o = vec4(teto(c + vec3(.5, .6, 1.) * extra.y * .05), 1.);
 }`];
 
 // ------------------------------------------------------------------ sombra de contato debaixo de cada carro
@@ -572,8 +590,10 @@ vec3 pingos(vec3 p, vec3 nl, vec3 n, float w, out float cob_){
   return normalize(n + e); }
 void prepara(){ vec4 f0 = faixa(vW.z, 0.); L = f0.x; hw = f0.y; tun = faixa(vW.z, 1.).w; V = normalize(vW - vec3(cam.xy, 0.)); }
 `;
-// uma carroceria por programa: a pele de cada carro entra aqui
-S.corpo = k => [VCARRO, CAB + AMBIENTE + LATARIA + `#define FAROL facho.rgb
+// uma carroceria por programa: a pele de cada carro entra aqui. Sem 'o', a conta sabe fazer tudo (só os testes usam).
+// Com 'o', ela é feita só para o que este carro tem agora: lugar, chapa ou vidro, um acabamento, com ou sem partes pintadas, vinil e adesivo
+S.corpo = (k, o) => { const f = corpoFonte(k, o); return [VCARRO, o ? noLugar(f, o.ofi) : f]; };
+const corpoFonte = (k, o) => { const g = !o, se = (v, c) => g ? c : v ? c : 'false', vidro = g || o.vidro, chapa = g || !o.vidro; return CAB + AMBIENTE + LATARIA + `#define FAROL facho.rgb
 ` + FINO.PELE + (k === 'frota' ? FINO.PELE_FROTA : k === 'peca' ? FINO.PELE_PECA : FINO.CARROS[k].pele) + `
 uniform vec3 uPinta; uniform vec3 uPinta2; uniform vec4 uAcab; ${k === 'frota' ? 'uniform mat4 uM;' : ''} // flocos, aspereza, pérola, cromo
 uniform vec4 uPasse; // 0 chapa, 1 vidro | espelhos quebrados (esq, dir) | lente
@@ -594,11 +614,12 @@ vec4 adesivo(vec3 p, vec3 nl){ // duas laterais e o topo, numa folha só
 vec3 gDx, gDy; // passo do pixel na lataria: sem isso a emenda entre a lateral e o topo pontilha
 vec4 vinil(vec3 p, vec3 nl){ float u = p.z / 5.4 + .5; if (abs(nl.x) > .55) { float l = p.x > 0. ? 1. : -1.; return textureGrad(tVinil, vec2(l > 0. ? u : 1. - u, clamp(p.y / 1.35, .003, .997) * .28 + (l > 0. ? .72 : .44)), vec2(l * gDx.z / 5.4, gDx.y * .2074), vec2(l * gDy.z / 5.4, gDy.y * .2074)); } return textureGrad(tVinil, vec2(u, (.5 - p.x / 2.1) * .44), vec2(gDx.z / 5.4, -gDx.x * .2095), vec2(gDy.z / 5.4, -gDy.x * .2095)); }
 void main(){
-  vec3 n = normalize(vN), nl = normalize(vNL), p = vL; gDx = dFdx(vL); gDy = dFdy(vL); vec3 dp = abs(gDx) + abs(gDy); float ax = abs(p.x); gW = min(max(dp.x, max(dp.y, dp.z)) * .8, .05) + .0012; prepara();
+  vec3 n = normalize(vN), nl = normalize(vNL), p = vL; gDx = dFdx(vL); gDy = dFdy(vL); vec3 dp = abs(gDx) + abs(gDy); float ax = abs(p.x); gW = min(max(dp.x, max(dp.y, dp.z)) * .8, .05) + .0012;
   gLan = uLuz.x; gFre = uLuz.y; gFar = uLuz.z; gPis = uPisca.xy; cor = uPinta; em = vec3(0.); rug = .02; f0r = .045; junta = fosco = cromo = placa_ = 0.; gPl = vec2(0.); gBri = 0.; gPc = 1.;
   bool verso = !gl_FrontFacing && uTipo.y > .5; if (!verso) pele(p, nl, ax);${k === 'frota' ? ' if (gTem > .5) n = normalize(mat3(uM) * gNor);' : ''}
+  prepara();
   if (vAm > .001) { vec3 fc = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(fc, V) > 0.) fc = -fc; n = normalize(mix(n, fc, min(vAm * 1.1, .92))); }
-  if (uPasse.x > .5) { // o vidro: reflete a rua por cima e escurece o que está dentro
+${vidro ? `  ${g ? 'if (uPasse.x > .5) ' : ''}{ // o vidro: reflete a rua por cima e escurece o que está dentro
     if (verso || gV > 0.) discard; float got = 0., emb = 0., trin = 0.; vec3 n0 = n; if (uLuz.w > .05) n = pingos(p, nl, n, gW, got);
     if (uLuz.w > .05 && nl.z < -.05 && abs(nl.x) < .5) { // vidro de trás: limpador varrendo, vapor nas bordas
       vec2 q = vec2(p.x, length(vec2(p.y - uTras.x, p.z - uTras.y))); float ar_ = 1.05 * sin(uTras.w), a0 = atan(q.x, q.y), rr = length(q), var = step(rr, .52) * step(.13, rr) * step(abs(a0), 1.05); n = normalize(mix(n, n0, var * .85)); got *= 1. - var * .85; emb = (1. - var) * smoothstep(.04, .30, q.y) * .045 * min(uLuz.w, 1.) + .085 * smoothstep(-.16, .02, gV) * min(uLuz.w, 1.);
@@ -609,7 +630,7 @@ void main(){
     if (nl.z < 0. && abs(nl.x) < .4) a = min(1., a + .35 * (1. - smoothstep(.0012, .0022 + gW * .5, abs(fract(p.y / .034) - .5) * .034)) * step(gV, -.05) * step(-.9, gV)); if (gV < -.9) a = uVidro.a * .45 + F * .5; // desembaçador
     vec3 c = e * (F * 1.15 + uPasse.w * .30 * iris) * mix(vec3(1.), iris, uPasse.w) + uVidro.rgb * ambiente(n) * .8 + e * got * .10 + ambiente(n) * (emb * 1.1 + trin * 1.5) + vec3(.02) * trin; o = vec4(c * nevoa(vW.z), a); return;
   }
-  if (ax > .5 && nl.x * p.x > -9. && uPasse.y + uPasse.z > .5) { // retrovisor que já se foi
+` : ''}${chapa ? `  if (ax > .5 && nl.x * p.x > -9. && uPasse.y + uPasse.z > .5) { // retrovisor que já se foi
     float lim = ESPELHO.x; if (ax > lim && p.y > ESPELHO.y && p.y < ESPELHO.z && abs(p.z - ESPELHO.w) < .16 && (p.x < 0. ? uPasse.y : uPasse.z) > .5) discard; }
   if (verso) { // por dentro: forro escuro, lambido pela luz que entra
     vec3 lz = ambiente(vec3(0., 1., 0.)) * .9 + mix(corA.rgb, corB.rgb, .5 - .5 * nl.x) * .14 * (.12 + L); o = vec4(vec3(.050, .047, .054) * lz * (p.y > .75 ? 1. : .5) + neon.rgb * .004, 0.); return; }
@@ -618,12 +639,12 @@ void main(){
   // lente das lanternas
   float vid = cob(gV); vec3 pintura = cor; bool pintado = gPint < 0. ? cor == uPinta && cromo < .5 : gPint > .02; vec3 cru = cor; float rug0 = rug, f00 = f0r; float metal = 0., largo = 1.;
   if (pintado) {
-    if (uTroca.x > .5) { float bo = uTroca.y + .05 * sin(p.y * 9. + p.x * 5.), lado_ = smoothstep(bo - .02, bo + .02, p.z); cor = mix(cor, uAntes, 1. - lado_); em += (uPinta * .8 + .25) * exp(-q2((p.z - bo) / .035)) * 1.6; }
-    int pz_ = ${k === 'peca' ? '0' : 'parte(p, nl, ax)'}; vec3 tinta = pz_ == 1 ? uCorB : uPinta; if (pz_ == 1) cor = uCorB; float nv = clamp(-dot(V, n), 0., 1.); cor = mix(cor, uPinta2, uAcab.z * smoothstep(.15, .95, 1. - nv)); rug = mix(rug, uAcab.y, step(.001, uAcab.y)); f0r = mix(f0r, .028, step(.1, uAcab.y));
-    vec4 ad = uAdes.x > .5 ? adesivo(p, nl) : vec4(0.); if (uAdes.z > .5 && abs(nl.x) > .5 && p.y > .24 && p.y < .74 && abs(p.z) < uAdes.y * .5 - .15) { float k = p.z / .055, id = floor(k), m = step(abs(fract(k) - .5), .30), h = .5 + .5 * sin(id * 1.7 + cam.w * 9.) * sin(id * .63 - cam.w * 5.3); ad.r = m * step((p.y - .26) / .46, .06 + (.10 + .84 * mundo.w) * h); ad.g = ad.r * step(.62, (p.y - .26) / .46); }
+    ${g || o.ofi ? `if (uTroca.x > .5) { float bo = uTroca.y + .05 * sin(p.y * 9. + p.x * 5.), lado_ = smoothstep(bo - .02, bo + .02, p.z); cor = mix(cor, uAntes, 1. - lado_); em += (uPinta * .8 + .25) * exp(-q2((p.z - bo) / .035)) * 1.6; }` : ''}
+    ${k === 'peca' || (o && !o.zona) ? '#define pz_ 0\n   ' : 'int pz_ = parte(p, nl, ax);'} vec3 tinta = pz_ == 1 ? uCorB : uPinta; if (pz_ == 1) cor = uCorB; float nv = clamp(-dot(V, n), 0., 1.); cor = mix(cor, uPinta2, uAcab.z * smoothstep(.15, .95, 1. - nv)); rug = mix(rug, uAcab.y, step(.001, uAcab.y)); f0r = mix(f0r, .028, step(.1, uAcab.y));
+    vec4 ad = ${se(o && o.ades, 'uAdes.x > .5')} ? adesivo(p, nl) : vec4(0.); if (${se(o && o.vol, 'uAdes.z > .5')} && abs(nl.x) > .5 && p.y > .24 && p.y < .74 && abs(p.z) < uAdes.y * .5 - .15) { float k = p.z / .055, id = floor(k), m = step(abs(fract(k) - .5), .30), h = .5 + .5 * sin(id * 1.7 + cam.w * 9.) * sin(id * .63 - cam.w * 5.3); ad.r = m * step((p.y - .26) / .46, .06 + (.10 + .84 * mundo.w) * h); ad.g = ad.r * step(.62, (p.y - .26) / .46); }
     float ca = clamp(ad.r + ad.g, 0., 1.) * (1. - vid); if (ca > .003) { vec3 k = mix(uAdA, uAdB, ad.g / max(ad.r + ad.g, .001)); cor = mix(cor, k * .72, ca); em += k * ca * (.012 + .42 * L * L * (1. - extra.z) + .045 * extra.z); } // película refletiva: acende junto com a cidade
     vec3 fl = texture(tRuido, p.xz * 31. + p.y * 17.).rgb; cor *= 1. + uAcab.x * (fl.b - .45) * 1.6; metal = uAcab.x * .22; largo = 1. + uAcab.x * 2.2; if (uAcab.w > .01) { metal = uAcab.w; f0r = .55; largo = 0.; rug = .0; cor = mix(cor, uPinta * .5 + .45, .75); }
-    if (uAcab2.x > .5) { int ta = int(uAcab2.x + .5); vec3 an = abs(nl), ru = texture(tRuido, p.xz * .55 + p.y * vec2(.31, .47)).rgb, r2 = texture(tRuido, p.zy * vec2(1.7, 1.9) + p.x * .8).rgb; vec2 pl = plano(p, an); float ko = uAcab2.y;
+    ${g ? 'if (uAcab2.x > .5)' : o.acab ? '' : 'if (false)'} { ${g ? 'int ta = int(uAcab2.x + .5);' : 'const int ta = ' + (o.acab || 0) + ';'} vec3 an = abs(nl), ru = texture(tRuido, p.xz * .55 + p.y * vec2(.31, .47)).rgb, r2 = texture(tRuido, p.zy * vec2(1.7, 1.9) + p.x * .8).rgb; vec2 pl = plano(p, an); float ko = uAcab2.y;
       if (ta == 1) { cor = tinta * mix(.35, 1.9, pow(nv, 1.4)) * (.9 + .25 * fl.b); metal = .62; f0r = .42; rug = .05; largo = 1.6; }
       else if (ta == 2) { rug = .30; f0r = .055; largo = .7; }
       else if (ta == 3) { float s = texture(tRuido, vec2(pl.x * .35, pl.y * 19.)).g; cor = mix(cor, vec3(.36), .45) * (.78 + .44 * s); metal = .85; f0r = .42; rug = .20 + .14 * s; largo = .6; }
@@ -645,7 +666,7 @@ void main(){
       else if (ta == 19) { float k = smoothstep(.42, .66, ru.r * .6 + r2.g * .4 + .10 * nl.y); cor = mix(vec3(.42, .17, .07), vec3(.10, .34, .25), k); metal = .7 * (1. - k); f0r = mix(.34, .03, k); rug = mix(.24, .7, k); largo = .5; }
       else { float s = step(.5, fract((p.z * .6 + p.y) * 9.)); rug = mix(rug, .45, s); f0r = mix(f0r, .03, s); cor *= mix(1., .82, s); } }
     if (pz_ > 1) { metal = 0.; largo = 1.; if (pz_ == 2) { cor = vec3(.007); rug = .03; f0r = .05; } else if (pz_ == 3) { cor = vec3(.013); rug = .55; f0r = .03; largo = .4; } else if (pz_ == 4) tramado(p, abs(nl)); else if (pz_ == 5) { vec2 q = plano(p, abs(nl)) * 34.; float h = hu(ivec3(ivec2(floor(q + texture(tRuido, q * .021).rg * 3.4)) + 300, 7)); cor = vec3(.006 + .040 * h * h); rug = .05; f0r = .05 + .05 * h; } else if (pz_ == 6) { cor = vec3(.55, .56, .60); metal = 1.; f0r = .5; rug = .03; largo = 0.; } else { cor = vec3(.155, .160, .168); rug = .62; f0r = .03; } }
-    if (uAdes.w > .5) { vec4 vn = vinil(p, nl); vn.a *= 1. - vid; if (vn.a > .004) { vec3 k = vn.rgb / max(vn.a, .001); cor = mix(cor, k * .80, vn.a); metal *= 1. - vn.a * .85; rug = mix(rug, uAcab2.w, vn.a); f0r = mix(f0r, .045, vn.a); largo = mix(largo, 1., vn.a); em += k * vn.a * (.010 + .22 * L * L * (1. - extra.z) + .030 * extra.z); } }
+    if (${se(o && o.vinil, 'uAdes.w > .5')}) { vec4 vn = vinil(p, nl); vn.a *= 1. - vid; if (vn.a > .004) { vec3 k = vn.rgb / max(vn.a, .001); cor = mix(cor, k * .80, vn.a); metal *= 1. - vn.a * .85; rug = mix(rug, uAcab2.w, vn.a); f0r = mix(f0r, .045, vn.a); largo = mix(largo, 1., vn.a); em += k * vn.a * (.010 + .22 * L * L * (1. - extra.z) + .030 * extra.z); } }
     if (gPint >= 0.) { cor = mix(cru, cor, gPint); rug = mix(rug0, rug, gPint); f0r = mix(f00, f0r, gPint); metal *= gPint; largo = mix(1., largo, gPint); }
   }
   // raspou na grade: tinta arrancada em risco comprido, até aparecer o metal
@@ -657,7 +678,7 @@ void main(){
   vec3 c = lataria(cor, n, rug, f0r, metal, largo) + cheia(cor, n) * (1. - metal); c *= 1. - junta * .82; c *= 1. - fosco * .5; c *= smoothstep(-.1, .28, p.y); // ninguém enxerga debaixo do carro
 ${k === 'peca' ? '  c *= 1. - .94 * vO;\n' : ''}  c += vec3(1., .93, .84) * gBri * (.030 + cor * .5) * max(gLan, .35) * (placa_ > .5 ? 1. - gPc : 1.);
   o = vec4(c + em, 0.);
-}`.replace(/ESPELHO/g, 'uEspelho').replace(/uAmassa_/g, 'uTrinca').replace('uniform vec4 uPisca;', 'uniform vec4 uPisca; uniform vec4 uEspelho; uniform vec4 uTrinca;')];
+` : ''}}`.replace(/ESPELHO/g, 'uEspelho').replace(/uAmassa_/g, 'uTrinca').replace('uniform vec4 uPisca;', 'uniform vec4 uPisca; uniform vec4 uEspelho; uniform vec4 uTrinca;'); };
 
 // lente de lanterna e de farol: por fora um plástico liso que reflete a rua; por dentro, a folha de relevo diz a que fundura está cada coisa
 S.lente = [VCARRO.replace('layout(location=0) in vec3 aP;', 'layout(location=5) in vec2 aU; out vec2 vU; layout(location=0) in vec3 aP;').replace('vM = aM;', 'vM = aM; vU = aU;'), CAB + AMBIENTE + LATARIA + `
@@ -672,42 +693,49 @@ void main(){
   vec4 a = textureLod(tLn, u, lod), c = textureLod(tLc, u, lod), e = textureLod(tLe, u, lod); e *= e * 1.5; vec2 k = a.rg * 2. - 1.; k *= 1. / (1. + lod * .22); vec3 ni = normalize(T * k.x + B * k.y + n * sqrt(max(.04, 1. - dot(k, k)))); float me = c.a, br_ = a.a;
   // lente trocada na oficina
   if (at > 0.) {} else if (uLente.x > .5 && uLente.x < 1.5) { float m = max(c.r, max(c.g, c.b)); c.rgb = mix(c.rgb, vec3(m * 1.05 + .03), .88); } else if (uLente.x > 1.5 && uLente.x < 2.5) { c.rgb *= .16; e *= .55; } else if (uLente.x > 3.5) e.xy *= .25 + 1.1 * smoothstep(.0, .5, abs(fract(abs(vL.x) * 1.3 - cam.w * 1.15) - .5) * 2. - .25);
-  // a caixa por dentro: espelho, plástico, sombra
-  float rug = clamp(1.05 - br_ + lod * .10, .02, 1.); vec3 am = ambiente(n) * .75 + ambiente(ni) * .45, r = reflect(V, ni); float volta = 1.; if (dot(r, n) < .02) { r = reflect(r, n); volta = .45; } vec3 es = espelha(r, rug, min(.6, length(fwidth(r)) * .6 + .05 + lod * .06)) * volta;
-  vec3 ci = c.rgb * am * 1.25 * (1. - me * .8) + es * c.rgb * me * 1.05 + es * (.035 + .06 * br_ * br_) * (1. - me); ci *= mix(1., .55, clamp(fundo * 1.6, 0., 1.)); ci += c.rgb * uBat * .10;
   // luz: cada canal é uma lâmpada
   float pk = vL.x > 0. ? uPisca.y : uPisca.x, q = e.r * uLuz.x * 3.0 + e.g * max(uLuz.y, 0.) * 7.0; vec3 vm = vec3(1., .014, .036) * q + vec3(1., .42, .30) * .16 * max(q - 1.6, 0.); vm += vec3(1., .33, .02) * e.b * (pk * 7. + .05 * uLuz.x) + vec3(.9, .94, 1.) * e.a * .05 * uLuz.x;
   if (at > 0.) { float f = uLuz.z; vm = facho.rgb * (e.r * f * mix(8., 1.5, extra.z) + e.g * (.5 * uLuz.x + f * mix(3.2, 1.7, extra.z))) + vec3(1., .36, .03) * e.b * (pk * 7. + .55 * uLuz.x); }
+  vm += c.rgb * uBat * .10;
+  // a caixa por dentro: espelho, plástico, sombra. Junta logo tudo o que vem da folha em três cores, para não carregar a folha até o fim
+  { float fun = mix(1., .55, clamp(fundo * 1.6, 0., 1.)), rug = clamp(1.05 - br_ + lod * .10, .02, 1.), curv = .05 + lod * .06; vec3 kd = c.rgb * (1.25 * (1. - me * .8) * fun), ke = (c.rgb * (me * 1.05) + (.035 + .06 * br_ * br_) * (1. - me)) * fun;
+    vm += kd * (ambiente(n) * .75 + ambiente(ni) * .45); vec3 r = reflect(V, ni); if (dot(r, n) < .02) { r = reflect(r, n); ke *= .45; } vm += espelha(r, rug, min(.6, length(fwidth(r)) * .6 + curv)) * ke; }
   // a casca de fora
   float got = 0.; vec3 n1 = n; if (uLuz.w > .05) n1 = pingos(vL, nl, n, w, got); float nv = clamp(-dot(V, n1), 0., 1.), Fr = .045 + .955 * pow(1. - nv, 5.); vec3 r1 = reflect(V, n1), e1 = espelha(r1, .02, length(fwidth(r1))); if (r1.y < 0.) e1 *= mix(1., .35, smoothstep(0., -.4, r1.y));
-  vec3 o_ = (ci + vm) * (1. - Fr * .9) + e1 * Fr * 1.25 + e1 * got * .08; o_ *= smoothstep(-.1, .28, vL.y); o = vec4(o_, 0.);
+  vec3 o_ = vm * (1. - Fr * .9) + e1 * Fr * 1.25 + e1 * got * .08; o_ *= smoothstep(-.1, .28, vL.y); o = vec4(o_, 0.);
 }`];
+osDois('lente');
 
-// peças que servem em qualquer carro
-S.partes = [VCARRO, CAB + AMBIENTE + LATARIA + `
+// peças que servem em qualquer carro, em três contas separadas: as rodas, o que vai dentro do carro, e o resto (asa, ponteira, teto, som).
+// Cada ramo diz a cor e a matéria de um tipo de peça
+const RAMO = {
+  1: `{ metal = uAcab.x * .22; largo = 1. + uAcab.x * 2.; rug = max(rug, uAcab.y); if (uAcab.w > .01) { metal = uAcab.w; f0r = .55; cor = mix(cor, uPinta * .5 + .45, .75); largo = 0.; } } // aerofólio na cor do carro`,
+  2: `{ rug = .20; n = normalize(n + (texture(tRuido, p.yz * 1.7).rgb - .5) * .16); metal = uTipo.y; f0r = mix(.05, .60, metal); float r = length(p.yz), fundo = max(1. - smoothstep(-.045, .02, p.x), step(.205, r) * (1. - smoothstep(.05, .100, p.x)) * uTipo.z); cor *= mix(1., .10, fundo); f0r *= mix(1., .10, fundo); rug = mix(rug, .5, fundo); em += uCor2 * (1. - fundo) * uTipo.w * (.35 + .65 * step(.6, fract(atan(p.y, p.z) * .7958))); float dis = step(r, .165) * step(p.x, -.052); em += vec3(1., .16, .02) * dis * smoothstep(.45, 1., uLuz.y) * .45; }`,
+  3: `{ rug = .22; metal = .85; f0r = .50; float q = uTipo.y; em += uCor2 * (jog.z * .7 + uTipo.z) * (q > 1.5 ? smoothstep(1.02, 1.36, p.y) : smoothstep(.10, .0, p.z)); } // ponteira`,
+  4: `{ cor = vec3(.010); rug = .55; f0r = .03; float r = length(p.yz) / max(uTipo.y, .01); if (uTipo.y < .01) r = length(p.yz); cor *= 1. + .6 * step(.62, fract(atan(p.y, p.z) * 11.)) * step(.325, r); if (uTipo.z > .0 && p.x > .02) cor = mix(cor, uTipo.w > .5 ? vec3(.30, .012, .014) : vec3(.36), smoothstep(uTipo.z - .0025, uTipo.z, r) * (1. - smoothstep(uTipo.z + .011, uTipo.z + .0135, r))); if (uPneu.x > .5 && p.x * sign(uPneu.z) > .02) { float R = length(p.yz), r1 = abs(uPneu.z), u = (R - uPneu.y) / (r1 - uPneu.y), an = (atan(p.z, p.y) - uPneu.w) * sign(uPneu.z) * .47746; if (u > 0. && u < 1.) { if (uPneu.x < 2.5) cor = mix(cor, uPneu.x < 1.5 ? vec3(.44) : uCor2 * .8 + .03, texture(tLetra, vec2(fract(an), u)).r); else if (uPneu.x < 3.5) cor = vec3(.40); else cor = mix(cor, uPneu.x < 4.5 ? vec3(.36, .012, .014) : uCor2 * .8 + .03, step(.36, u) * step(u, .64)); } } } // pneu`,
+  6: `{ rug = .7; f0r = .03; cor = p.y > 1.075 ? vec3(.10, .012, .015) : p.y > .955 && p.z > -.36 ? vec3(.20, .11, .075) : p.y < .60 ? vec3(.03, .035, .06) : vec3(.045, .045, .055); if (abs(ax - .0) < .0) cor = vec3(0.); } // quem dirige`,
+  7: `{ // paredão: caixa forrada, cones e anéis acesos no grave
+    cor = vec3(.014); rug = .6; f0r = .03; vec2 q = vec2(ax, p.y); float a = length(q - vec2(.365, .300)), b = min(length(q - vec2(.560, .700)), length(q - vec2(.300, .700))); if (p.z < .13) { if (a < .262) { cor = vec3(.030); rug = .3; f0r = .10; if (a < .085) { cor = vec3(.30); metal = 1.; f0r = .5; rug = .08; } em += uCor2 * exp(-q2((a - .252) * 95.)) * (.5 + 4.5 * mundo.w); } else if (b < .122) { cor = vec3(.05); if (b < .040) { cor = vec3(.42, .28, .08); metal = 1.; f0r = .5; rug = .1; } em += uCor2 * exp(-q2((b - .112) * 120.)) * (.3 + 2.6 * mundo.w); } else if (p.y > .84 && p.y < .95) { cor = vec3(.35, .24, .08); metal = 1.; f0r = .5; } } if (ax > .738 || p.y > .985) { cor = vec3(.30); metal = 1.; f0r = .5; rug = .1; } }`,
+  8: `{ cor = vec3(.02); float q = step(.02, p.z) * step(p.y, .20) * step(.030, p.y); float r = length(vec2(abs(ax - .250) - .125, p.y - .120)); if (nl.z > .5 && r < .078) { cor = vec3(.1); em += uCor2 * (cos(r * 160.) * .15 + .85) * 7. * uLuz.z; } else if (r < .092) { cor = vec3(.35); metal = 1.; f0r = .5; } } // luzes de teto`,
+  9: `{ cor = vec3(.05); metal = .6; f0r = .3; rug = .2; float r = length(vec2(p.x - .14, p.z + .16)); if (r < .30 && p.y > .055) { cor = vec3(.012); metal = 0.; f0r = .03; rug = .5; if (r < .175) { cor = vec3(.30); metal = 1.; f0r = .5; rug = .15; } } else if (p.x < -.06 && p.z > .05 && p.y > .046) { cor = vec3(.32, .19, .08); metal = 0.; rug = .7; f0r = .02; if (abs(p.y - .145) < .012) cor = vec3(.42, .36, .24); } } // bagageiro`,
+  10: `{ if (p.y < .075 && ax > .012) { cor = vec3(.35); metal = 1.; f0r = .5; } else { cor = vec3(.70, .66, .58); f0r = .05; if (abs(p.x) < .006) cor = vec3(.18, .08, .03); float d = p.z * .9 + abs(p.x) * .7; if (d > .30 && d < .62) cor = uCor2 * .6 + .02; if (d > .66 && d < .70) cor = uCor2 * .6 + .02; } } // prancha`,
+  11: `{ if (p.y > .052) { cor = vec3(.05); em += uCor2 * 3.0 * (1. + .5 * mundo.w) * (.55 + .45 * step(.05, hu(ivec3(int(cam.w * 9.), 3, 1)))) + vec3(1., .93, 1.) * .9; } else { cor = vec3(.03); metal = .5; } } // FINO no teto`,
+  12: `{ // a roda que veio com o carro: centro na cor, borda polida, fundo escuro
+    float r = length(p.yz), fun = 1. - smoothstep(uAcab.y - .010, uAcab.y + .010, p.x), lab = smoothstep(uAcab.x - .0015, uAcab.x + .0015, r) * (1. - fun) * uAcab.z; metal = mix(uTipo.y, 1., lab); cor = mix(uPinta, vec3(.62, .63, .67), lab); rug = mix(uAcab.w, .05, lab); f0r = mix(.05, .60, metal); cor *= mix(1., .07, fun); f0r *= mix(1., .07, fun); rug = mix(rug, .6, fun); em += uCor2 * (1. - fun) * uTipo.w * (.35 + .65 * step(.6, fract(atan(p.y, p.z) * .7958))); em += vec3(1., .16, .02) * fun * step(r, uAcab.x * .80) * smoothstep(.45, 1., uLuz.y) * .10; }`,
+  13: `{ int m = int(vM + .5); rug = .7; f0r = .025; // interior próprio
+    if (m == 40) cor = uPinta; else if (m == 41) cor = uCor2; else if (m == 42) { cor = uAcab.rgb; rug = .55; } else if (m == 43) { cor = vec3(.008); em += uCor3 * .55 + vec3(.10); } else if (m == 44) { cor = vec3(.012); rug = .5; } else if (m == 45) { cor = uPinta * .5 + .05; rug = .3; f0r = .10; } else if (m == 47) { cor = vec3(.34); f0r = .35; rug = .25; } else if (m == 48) { cor = vec3(.008); em += mix(uCor3, vec3(.35, .6, 1.), .6) * .30; } else if (m == 49) { cor = uCor2 * .5 + .10; f0r = .25; rug = .3; } else cor = vec3(.004); }`,
+};
+const pecas3 = (tipos, dentro) => [VCARRO, CAB + AMBIENTE + LATARIA + `
 uniform vec4 uPneu; uniform sampler2D tLetra; uniform vec3 uPinta; uniform vec4 uAcab; uniform vec3 uCor2; uniform vec3 uCor3; in float vM; // segunda cor: neon, fogo ou luz da peça
 void main(){
-  vec3 n = normalize(vN), nl = normalize(vNL), p = vL; float ax = abs(p.x), tipo = uTipo.x; prepara(); vec3 cor = uPinta, em = vec3(0.); float rug = .05, f0r = .05, metal = 0., largo = 1.; if (dot(n, V) > 0. && tipo > 1.5 && tipo < 2.5) n = -n;
-  if (tipo < 1.5) { metal = uAcab.x * .22; largo = 1. + uAcab.x * 2.; rug = max(rug, uAcab.y); if (uAcab.w > .01) { metal = uAcab.w; f0r = .55; cor = mix(cor, uPinta * .5 + .45, .75); largo = 0.; } } // aerofólio na cor do carro
-  else if (tipo < 2.5) { rug = .20; n = normalize(n + (texture(tRuido, p.yz * 1.7).rgb - .5) * .16); metal = uTipo.y; f0r = mix(.05, .60, metal); float r = length(p.yz), fundo = max(1. - smoothstep(-.045, .02, p.x), step(.205, r) * (1. - smoothstep(.05, .100, p.x)) * uTipo.z); cor *= mix(1., .10, fundo); f0r *= mix(1., .10, fundo); rug = mix(rug, .5, fundo); em += uCor2 * (1. - fundo) * uTipo.w * (.35 + .65 * step(.6, fract(atan(p.y, p.z) * .7958))); float dis = step(r, .165) * step(p.x, -.052); em += vec3(1., .16, .02) * dis * smoothstep(.45, 1., uLuz.y) * .45; }
-  else if (tipo < 3.5) { rug = .22; metal = .85; f0r = .50; float q = uTipo.y; em += uCor2 * (jog.z * .7 + uTipo.z) * (q > 1.5 ? smoothstep(1.02, 1.36, p.y) : smoothstep(.10, .0, p.z)); } // ponteira
-  else if (tipo < 4.5) { cor = vec3(.010); rug = .55; f0r = .03; float r = length(p.yz) / max(uTipo.y, .01); if (uTipo.y < .01) r = length(p.yz); cor *= 1. + .6 * step(.62, fract(atan(p.y, p.z) * 11.)) * step(.325, r); if (uTipo.z > .0 && p.x > .02) cor = mix(cor, uTipo.w > .5 ? vec3(.30, .012, .014) : vec3(.36), smoothstep(uTipo.z - .0025, uTipo.z, r) * (1. - smoothstep(uTipo.z + .011, uTipo.z + .0135, r))); if (uPneu.x > .5 && p.x * sign(uPneu.z) > .02) { float R = length(p.yz), r1 = abs(uPneu.z), u = (R - uPneu.y) / (r1 - uPneu.y), an = (atan(p.z, p.y) - uPneu.w) * sign(uPneu.z) * .47746; if (u > 0. && u < 1.) { if (uPneu.x < 2.5) cor = mix(cor, uPneu.x < 1.5 ? vec3(.44) : uCor2 * .8 + .03, texture(tLetra, vec2(fract(an), u)).r); else if (uPneu.x < 3.5) cor = vec3(.40); else cor = mix(cor, uPneu.x < 4.5 ? vec3(.36, .012, .014) : uCor2 * .8 + .03, step(.36, u) * step(u, .64)); } } } // pneu
-  else if (tipo < 5.5) { cor = vec3(.026, .024, .028); rug = .7; f0r = .02; if (p.z > .40 && p.y > .60 && p.y < .90) { cor = vec3(.012); if (nl.z < -.2 && p.x < -.22 && p.x > -.50 && p.y > .765) { vec2 q = vec2(abs(p.x + .355) - .070, p.y - .822); float r = length(q); em += uCor2 * (exp(-q2((r - .036) * 190.)) * 1.6 + step(abs(q.x * .8 + q.y * .6), .0035) * step(r, .030) * 2.) + uCor2 * .06 * step(r, .042); } if (nl.z < -.2 && ax < .11 && p.y > .70 && p.y < .755) em += mix(uCor2, vec3(1., .55, .2), .5) * (.25 + .6 * step(.45, hu(ivec3(int(p.x * 90.), int(p.y * 60.), int(cam.w * 6.))))) * .8; } } // banco e painel
-  else if (tipo < 6.5) { rug = .7; f0r = .03; cor = p.y > 1.075 ? vec3(.10, .012, .015) : p.y > .955 && p.z > -.36 ? vec3(.20, .11, .075) : p.y < .60 ? vec3(.03, .035, .06) : vec3(.045, .045, .055); if (abs(ax - .0) < .0) cor = vec3(0.); } // quem dirige
-  else if (tipo < 7.5) { // paredão: caixa forrada, cones e anéis acesos no grave
-    cor = vec3(.014); rug = .6; f0r = .03; vec2 q = vec2(ax, p.y); float a = length(q - vec2(.365, .300)), b = min(length(q - vec2(.560, .700)), length(q - vec2(.300, .700))); if (p.z < .13) { if (a < .262) { cor = vec3(.030); rug = .3; f0r = .10; if (a < .085) { cor = vec3(.30); metal = 1.; f0r = .5; rug = .08; } em += uCor2 * exp(-q2((a - .252) * 95.)) * (.5 + 4.5 * mundo.w); } else if (b < .122) { cor = vec3(.05); if (b < .040) { cor = vec3(.42, .28, .08); metal = 1.; f0r = .5; rug = .1; } em += uCor2 * exp(-q2((b - .112) * 120.)) * (.3 + 2.6 * mundo.w); } else if (p.y > .84 && p.y < .95) { cor = vec3(.35, .24, .08); metal = 1.; f0r = .5; } } if (ax > .738 || p.y > .985) { cor = vec3(.30); metal = 1.; f0r = .5; rug = .1; } }
-  else if (tipo < 8.5) { cor = vec3(.02); float q = step(.02, p.z) * step(p.y, .20) * step(.030, p.y); float r = length(vec2(abs(ax - .250) - .125, p.y - .120)); if (nl.z > .5 && r < .078) { cor = vec3(.1); em += uCor2 * (cos(r * 160.) * .15 + .85) * 7. * uLuz.z; } else if (r < .092) { cor = vec3(.35); metal = 1.; f0r = .5; } } // luzes de teto
-  else if (tipo < 9.5) { cor = vec3(.05); metal = .6; f0r = .3; rug = .2; float r = length(vec2(p.x - .14, p.z + .16)); if (r < .30 && p.y > .055) { cor = vec3(.012); metal = 0.; f0r = .03; rug = .5; if (r < .175) { cor = vec3(.30); metal = 1.; f0r = .5; rug = .15; } } else if (p.x < -.06 && p.z > .05 && p.y > .046) { cor = vec3(.32, .19, .08); metal = 0.; rug = .7; f0r = .02; if (abs(p.y - .145) < .012) cor = vec3(.42, .36, .24); } } // bagageiro
-  else if (tipo < 10.5) { if (p.y < .075 && ax > .012) { cor = vec3(.35); metal = 1.; f0r = .5; } else { cor = vec3(.70, .66, .58); f0r = .05; if (abs(p.x) < .006) cor = vec3(.18, .08, .03); float d = p.z * .9 + abs(p.x) * .7; if (d > .30 && d < .62) cor = uCor2 * .6 + .02; if (d > .66 && d < .70) cor = uCor2 * .6 + .02; } } // prancha
-  else if (tipo < 11.5) { if (p.y > .052) { cor = vec3(.05); em += uCor2 * 3.0 * (1. + .5 * mundo.w) * (.55 + .45 * step(.05, hu(ivec3(int(cam.w * 9.), 3, 1)))) + vec3(1., .93, 1.) * .9; } else { cor = vec3(.03); metal = .5; } } // FINO no teto
-  else if (tipo < 12.5) { // a roda que veio com o carro: centro na cor, borda polida, fundo escuro
-    float r = length(p.yz), fun = 1. - smoothstep(uAcab.y - .010, uAcab.y + .010, p.x), lab = smoothstep(uAcab.x - .0015, uAcab.x + .0015, r) * (1. - fun) * uAcab.z; metal = mix(uTipo.y, 1., lab); cor = mix(uPinta, vec3(.62, .63, .67), lab); rug = mix(uAcab.w, .05, lab); f0r = mix(.05, .60, metal); cor *= mix(1., .07, fun); f0r *= mix(1., .07, fun); rug = mix(rug, .6, fun); em += uCor2 * (1. - fun) * uTipo.w * (.35 + .65 * step(.6, fract(atan(p.y, p.z) * .7958))); em += vec3(1., .16, .02) * fun * step(r, uAcab.x * .80) * smoothstep(.45, 1., uLuz.y) * .10; }
-  else { int m = int(vM + .5); rug = .7; f0r = .025; // interior próprio
-    if (m == 40) cor = uPinta; else if (m == 41) cor = uCor2; else if (m == 42) { cor = uAcab.rgb; rug = .55; } else if (m == 43) { cor = vec3(.008); em += uCor3 * .55 + vec3(.10); } else if (m == 44) { cor = vec3(.012); rug = .5; } else if (m == 45) { cor = uPinta * .5 + .05; rug = .3; f0r = .10; } else if (m == 47) { cor = vec3(.34); f0r = .35; rug = .25; } else if (m == 48) { cor = vec3(.008); em += mix(uCor3, vec3(.35, .6, 1.), .6) * .30; } else if (m == 49) { cor = uCor2 * .5 + .10; f0r = .25; rug = .3; } else cor = vec3(.004); }
-  vec3 g = texture(tRuido, p.xz * 5.3 + p.y * 2.1).rgb - .5; float got = smoothstep(.12, .3, g.x + g.y) * uLuz.w * step(tipo, 1.5); n = normalize(n + g * vec3(.55, .2, .55) * got * .5);
-  vec3 c = lataria(cor, n, rug, f0r, metal, largo * (1. - metal)); if (tipo < 1.5) c += cheia(cor, n) * (1. - metal); if ((tipo > 4.5 && tipo < 6.5) || tipo > 12.5) c = cor * (ambiente(vec3(0., 1., 0.)) * (.35 + .65 * max(n.y, 0.)) * 1.5 + mix(corA.rgb, corB.rgb, .5 + .5 * n.x) * .30 * (.15 + L) + (tipo > 12.5 ? uCor3 : uCor2) * .06) + (tipo > 12.5 ? espelha(reflect(V, n), rug, .1) * f0r * .35 : vec3(0.)); if ((tipo > 4.5 && tipo < 6.5) || tipo > 12.5) { vec3 lz = vec3(0., 1.16, -.05) - p; float d2 = dot(lz, lz); c += (cor + .012) * vec3(1., .80, .56) * extra.z * 1.25 * max(dot(nl, lz) / sqrt(d2) * .8 + .2, 0.) / (.35 + d2); vec3 lp = vec3(-.355, .82, .40) - p; float d3 = dot(lp, lp); c += (cor + .01) * (tipo > 12.5 ? uCor3 : uCor2) * (1. - extra.z) * .10 * max(dot(nl, lp) / sqrt(d3) * .7 + .3, 0.) / (.05 + d3); if (extra.z < .5) { float bo = 1. - abs(dot(V, n)); c += (fita(vW.z + extra.x + 9., 3., sign(n.x), 4., L) * .9 + poste.rgb * poste.a * .10 * max(n.y, 0.) + vec3(.02)) * bo * bo * (tipo < 6.5 ? 1.15 : .22); } }
+  vec3 n = normalize(vN), nl = normalize(vNL), p = vL; float ax = abs(p.x), tipo = uTipo.x; prepara(); vec3 cor = uPinta, em = vec3(0.); float rug = .05, f0r = .05, metal = 0., largo = 1.;${tipos.includes(2) ? ' if (dot(n, V) > 0. && tipo < 2.5) n = -n;' : ''}
+${tipos.map((t, i) => (i ? '  else ' : '  ') + (i < tipos.length - 1 ? `if (tipo < ${t}.5) ` : '') + RAMO[t]).join('\n')}
+${dentro ? `  vec3 c = cor * (ambiente(vec3(0., 1., 0.)) * (.35 + .65 * max(n.y, 0.)) * 1.5 + mix(corA.rgb, corB.rgb, .5 + .5 * n.x) * .30 * (.15 + L) + (tipo > 12.5 ? uCor3 : uCor2) * .06) + (tipo > 12.5 ? espelha(reflect(V, n), rug, .1) * f0r * .35 : vec3(0.)); { vec3 lz = vec3(0., 1.16, -.05) - p; float d2 = dot(lz, lz); c += (cor + .012) * vec3(1., .80, .56) * extra.z * 1.25 * max(dot(nl, lz) / sqrt(d2) * .8 + .2, 0.) / (.35 + d2); vec3 lp = vec3(-.355, .82, .40) - p; float d3 = dot(lp, lp); c += (cor + .01) * (tipo > 12.5 ? uCor3 : uCor2) * (1. - extra.z) * .10 * max(dot(nl, lp) / sqrt(d3) * .7 + .3, 0.) / (.05 + d3); if (extra.z < .5) { float bo = 1. - abs(dot(V, n)); c += (fita(vW.z + extra.x + 9., 3., sign(n.x), 4., L) * .9 + poste.rgb * poste.a * .10 * max(n.y, 0.) + vec3(.02)) * bo * bo * (tipo < 6.5 ? 1.15 : .22); } }` : `${tipos.includes(1) ? `  vec3 g = texture(tRuido, p.xz * 5.3 + p.y * 2.1).rgb - .5; float got = smoothstep(.12, .3, g.x + g.y) * uLuz.w * step(tipo, 1.5); n = normalize(n + g * vec3(.55, .2, .55) * got * .5);` : ''}
+  vec3 c = lataria(cor, n, rug, f0r, metal, largo * (1. - metal)); if (tipo < 1.5) c += cheia(cor, n) * (1. - metal);`}
   o = vec4(c + em, 0.);
 }`];
+S.rodas = pecas3([2, 4, 12]); S.extras = pecas3([1, 3, 7, 8, 9, 10, 11]); S.dentro = pecas3([6, 13], 1);
+for (const n of ['rodas', 'extras', 'dentro']) osDois(n);
 
 // chama do escape: só no turbo e no estalo quando solta o acelerador
 S.fogo = [VCAB + `

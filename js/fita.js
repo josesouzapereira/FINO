@@ -30,7 +30,7 @@ const LUZPECA = { ponto: [.5, 4.3, 2.2, [.82, .92, 1], 1.15], maquina: [.4, 1.0,
 
 F.Fita = class {
   constructor(G, leve) {
-    const gl = G.gl; this.G = G; this.w = leve ? 1024 : 2048; this.h = leve ? 64 : 128; this.tem = new Array(8).fill(null); const t = this.t = gl.createTexture(), nv = Math.log2(this.w) + 1; gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, nv, gl.SRGB8_ALPHA8, this.w, this.h, 2);
+    const gl = G.gl; this.G = G; this.w = leve ? 1024 : 2048; this.h = leve ? 64 : 128; this.tem = new Array(8).fill(null); const t = this.t = gl.createTexture(), nv = Math.log2(this.w) + 1; G.livre(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, nv, gl.SRGB8_ALPHA8, this.w, this.h, 2);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     this.f = [0, 1].map(i => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, i); gl.clearColor(0, 0, 0, .42); gl.clear(gl.COLOR_BUFFER_BIT); return f; }); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.P = G.programa('fita', ...F.sombraFita); this.max = 160; this.d = new Float32Array(this.max * 20); this.b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.bufferData(gl.ARRAY_BUFFER, this.d.byteLength, gl.DYNAMIC_DRAW);
@@ -42,7 +42,7 @@ F.Fita = class {
     const gl = this.G.gl; let mudou = false;
     for (let k = n - 1; k <= n + 6; k++) { const v = ((k % 8) + 8) % 8, qt = q.get(k); if (!qt || this.tem[v] === k) continue; this.tem[v] = k; if (!mudou) { mudou = true; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.viewport(0, 0, this.w, this.h); gl.enable(gl.SCISSOR_TEST); }
       const x0 = v * this.w / 8; gl.scissor(x0, 0, this.w / 8, this.h); for (let l = 0; l < 2; l++) { gl.bindFramebuffer(gl.FRAMEBUFFER, this.f[l]); gl.clearColor(0, 0, 0, .42); gl.clear(gl.COLOR_BUFFER_BIT); const m = this.junta(qt, l ? 1 : -1, v * Q - k * Q); if (!m) continue; gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.d, 0, m * 20); gl.useProgram(this.P.p); this.G.tex(this.P, 'tTubo', tubo); this.G.tex(this.P, 'tCor', cor); this.G.tex(this.P, 'tLoja', loja); gl.bindVertexArray(this.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, m); } }
-    if (mudou) { gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
+    if (mudou) { gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.G.livre(gl.TEXTURE_2D_ARRAY, this.t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
   }
   junta(q, lado, de) {
     let i = 0; const D = this.d, W = 14, poe = (s, y, w, h, tipo, vira, sem, lim, c, a, b) => { if (i >= this.max || y > ALTO || y + h < 0) return; const o = i++ * 20; D[o] = s - w / 2 + de; D[o + 1] = y; D[o + 2] = s + w / 2 + de; D[o + 3] = y + h; D[o + 4] = tipo; D[o + 5] = vira; D[o + 6] = sem; D[o + 7] = Math.min(1, Math.max(0, lim)); for (let k = 0; k < 4; k++) { D[o + 8 + k] = c[k]; D[o + 12 + k] = a[k]; D[o + 16 + k] = b[k]; } };

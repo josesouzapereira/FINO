@@ -180,10 +180,11 @@ uniform sampler2D tPA; uniform sampler2D tPB; uniform vec4 uVista[4];
 #ifndef LOTE
 uniform sampler2D tPC; vec3 gNor; float gTem = 0.; // a normal exata da chapa, no espaço do carro
 #endif
- uniform vec4 uChassi; uniform vec4 uJan[27]; uniform vec4 uSel; in float vM; // uSel: placa y, nome x, y, meia largura | uChassi: eixo de trás, eixo da frente, raio do arco, altura do eixo
+ uniform vec4 uChassi; uniform vec4 uJan[33]; uniform vec4 uSel; in float vM; // uSel: placa y, nome x, y, meia largura | uChassi: eixo de trás, eixo da frente, raio do arco, altura do eixo
 #ifdef LOTE
 uniform vec4 uCel;
 #endif
+bool dentro(vec2 p, int k){ vec4 b = uJan[k]; return p.x > b.x && p.y > b.y && p.x < b.z && p.y < b.w; }
 float polig(vec2 p, int k){ float d = 9., s = 1.; vec2 a = uJan[k + 3].zw; for (int i = 0; i < 8; i++) { vec4 q = uJan[k + (i >> 1)]; vec2 b = (i & 1) == 0 ? q.xy : q.zw, e = a - b, w = p - b, m = w - e * clamp(dot(w, e) / max(dot(e, e), 1e-9), 0., 1.); d = min(d, dot(m, m)); bvec3 c = bvec3(p.y >= b.y, p.y < a.y, e.x * w.y > e.y * w.x); if (all(c) || all(not(c))) s = -s; a = b; } return s * sqrt(d); }
 void pele(vec3 p, vec3 nl, float ax){
   vec3 a = abs(nl); float meia = uJan[24].w; gPint = 1.; int fo = vM > 19.5 ? int(vM + .5) - 20 : -1; // vista já escolhida na oficina: 0 a 3 ; 4 é qualquer uma menos a de cima
@@ -198,6 +199,11 @@ void pele(vec3 p, vec3 nl, float ax){
   if (nl.y < -.62 && p.y < uChassi.w + .06) { cor = vec3(.006); rug = .9; f0r = .01; gPint = 0.; gCob = 1.; return; }
 #ifdef LOTE
   if (length(vec2(rd.x, rd.y)) < uChassi.w + .006 && a.x < .8 && ax > meia - .26) { cor = vec3(.008); rug = .8; f0r = .02; gPint = 0.; gCob = 1.; return; }
+#else // os vidros primeiro: cada um tem uma caixa em volta, e quem está longe dela nem faz a conta
+  { float r = uJan[24].x; if (a.x > .30 && p.y > uJan[24].y) for (int i = 0; i < 4; i++) { if (float(i) >= uJan[24].z) break; if (dentro(vec2(p.z, p.y), 27 + i)) gV = min(gV, polig(vec2(p.z, p.y), i * 4) - r); }
+    if (a.x < .75 && p.y > uJan[24].y - .06) { // para-brisa e vigia: só o que está mesmo na superfície do vidro
+      vec2 u = vec2(ax, p.y); vec4 S = uJan[25]; if (nl.z > .06 && dentro(u, 31)) gV = min(gV, max(polig(u, 16) - .024, abs(p.z - S.x - p.y * (S.y + p.y * S.z) + S.w * ax * ax) - .030));
+      S = uJan[26]; if (nl.z < -.02 && dentro(u, 32)) gV = min(gV, max(polig(u, 20) - .024, abs(p.z - S.x - p.y * (S.y + p.y * S.z) + S.w * ax * ax) - .030)); } }
 #endif
   int v; if (fo >= 0 && fo < 4) v = fo; else if (a.z * 1.55 > a.y && a.z > a.x * .95) v = nl.z > 0. ? 1 : 2; else if (a.x > a.y * .80 || nl.y < 0.) v = 0; else v = fo == 4 ? (a.z > a.x ? (nl.z > 0. ? 1 : 2) : 0) : 3; vec2 q = v == 0 ? vec2(p.z, p.y) : v == 3 ? vec2(p.z, ax) : vec2(ax, p.y);
   vec4 L = uVista[v], R = v == 0 ? vec4(0., 0., 1., .375) : v == 1 ? vec4(0., .375, .5, .4375) : v == 2 ? vec4(.5, .375, .5, .4375) : vec4(0., .8125, 1., .1875); vec2 t = clamp((q - L.xy) * L.zw, vec2(.0015, .004), vec2(.9985, .996)); t = R.xy + t * R.zw; float pm = sqrt(L.z * R.z * 1280. * L.w * R.w * 1024.);
@@ -214,16 +220,10 @@ void pele(vec3 p, vec3 nl, float ax){
   float bri = smoothstep(.45, .64, B.r); cor = mix(cor * (.06 + .94 * A), A, gCob); rug = mix(rug, mix(.42, .03, bri), gCob); f0r = mix(f0r, mix(.030, .062, bri), gCob); if (B.r > .87) cromo = 1.;
   vec2 e = B.gb * B.gb * 1.6; if (e.x + e.y > .002) { float mA = max(A.r, .004), ra = A.g / mA, ambar = smoothstep(.09, .17, ra) * (1. - smoothstep(.45, .62, ra)), claro = smoothstep(.55, .80, ra); vec3 c = A / max(max(A.r, max(A.g, A.b)), .02); float pk = p.x > 0. ? gPis.y : gPis.x;
     if (p.z < 0.) em += mix(c, vec3(1., .02, .035), (1. - ambar) * (1. - claro) * .7) * (e.x * gLan * 3.1 + e.y * (ambar > .5 ? pk * 6. : claro > .5 ? 0. : gFre * 6.5)); else em += (ambar > .5 ? vec3(1., .42, .05) : FAROL) * (e.x * gLan * 2.2 + e.y * (ambar > .5 ? pk * 6. : gFar * 6.5)); if (p.z < 0.) gLente = gCob * bri; }
-#ifndef LOTE
-  float r = uJan[24].x; if (a.x > .30 && p.y > uJan[24].y) for (int i = 0; i < 4; i++) { if (float(i) >= uJan[24].z) break; gV = min(gV, polig(vec2(p.z, p.y), i * 4) - r); }
-  if (a.x < .75 && p.y > uJan[24].y - .06) { // para-brisa e vigia: só o que está mesmo na superfície do vidro
-    vec4 S = uJan[25]; if (nl.z > .06) gV = min(gV, max(polig(vec2(ax, p.y), 16) - .024, abs(p.z - S.x - p.y * (S.y + p.y * S.z) + S.w * ax * ax) - .030));
-    S = uJan[26]; if (nl.z < -.02) gV = min(gV, max(polig(vec2(ax, p.y), 20) - .024, abs(p.z - S.x - p.y * (S.y + p.y * S.z) + S.w * ax * ax) - .030)); }
-#endif
   if (nl.z < -.40 && p.z < 0.) { if (uSel.w > 0. && abs(p.x - uSel.y) < uSel.w && abs(p.y - uSel.z) < uSel.w * .1463) { placa_ = 2.; gPx = 164. / uSel.w; gPl = vec2((p.x - uSel.y) / uSel.w * .5 + .5, (p.y - uSel.z) / (uSel.w * .2926) + .5); } if (ax < .215) placaEm(p, uSel.x); }
 }`;
 // ficha compacta -> carro: medidas em milímetros, vistas e janelas em 16 bits
 F.registra = function (lista) { for (const [id, marca, nome, ano, grupo, m, frase, visual, J, fio] of lista) { const q = m.map(v => v / 1000), b = atob(J), n = b.length / 2, a = new Float32Array(n); for (let i = 0; i < n; i++) { let v = b.charCodeAt(2 * i) | b.charCodeAt(2 * i + 1) << 8; if (v > 32767) v -= 65536; a[i] = v / 4000; }
-  const [larg, comp, alt, xt, zt, xd, zd, R, aro, lr, Ra, lx, ly, lz, fy, ay, az, ae, ty, tz, te, by, bz, be, ex, ey, ez, r0, r1, r2, r3, b0, b1, b2, py, nx, ny, nw, motor, voz, aberto, nj, jy, jr, fx] = q, vis = a.slice(0, 16), jan = new Float32Array(108); jan.set(a.slice(16, 16 + 96)); jan.set(a.slice(112, 120), 100); jan.set([jr, jy, Math.round(nj * 1000), larg / 2], 96); for (let i = 0; i < 4; i++) { vis[i * 4 + 2] = 1 / vis[i * 4 + 2]; vis[i * 4 + 3] = 1 / vis[i * 4 + 3]; }
+  const [larg, comp, alt, xt, zt, xd, zd, R, aro, lr, Ra, lx, ly, lz, fy, ay, az, ae, ty, tz, te, by, bz, be, ex, ey, ez, r0, r1, r2, r3, b0, b1, b2, py, nx, ny, nw, motor, voz, aberto, nj, jy, jr, fx] = q, vis = a.slice(0, 16), jan = new Float32Array(132); jan.set(a.slice(16, 16 + 96)); jan.set(a.slice(112, 120), 100); jan.set([jr, jy, Math.round(nj * 1000), larg / 2], 96); for (let k = 0; k < 6; k++) { const v = jan.subarray(k * 16, k * 16 + 16), X = [0, 1, 2, 3, 4, 5, 6, 7].map(i => v[i * 2]), Y = [0, 1, 2, 3, 4, 5, 6, 7].map(i => v[i * 2 + 1]), m = (k < 4 ? jr : .024) + .072; jan.set([Math.min(...X) - m, Math.min(...Y) - m, Math.max(...X) + m, Math.max(...Y) + m], 108 + k * 4); } for (let i = 0; i < 4; i++) { vis[i * 4 + 2] = 1 / vis[i * 4 + 2]; vis[i * 4 + 3] = 1 / vis[i * 4 + 3]; }
   F.CARROS[id] = { id, marca, nome, ano, grupo, frota: 1, larg, comp, alt, fator: Math.round((1 + (larg - 1.86) * (larg > 1.86 ? 1.5 : .53)) * 20) / 20, malha: id, tras: [xt, zt], frente: [xd, zd], e: R / .342, aro, lr, lan: [lx, ly, lz], fy, fx, asa: [ay, az, ae], teto: [ty, tz, te], banco: [by, bz, be], esc: [ex, ey, ez], ret: [r0, r1, r2, r3], barra: [b0, b1, b2], motor, voz: Math.round(voz * 1000), aberto: aberto > 0, frase, fabrica: visual, vis, jan, chassi: new Float32Array([zt, zd, Ra, R]), sel: new Float32Array([Math.abs(ex) < .265 && Math.abs(ey - py) < .107 ? ey + .175 : py, nx, ny, nw]) /* placa que caía atrás do escape sobe */, fio }; } };
 }
